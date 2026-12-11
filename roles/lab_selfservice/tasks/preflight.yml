@@ -1,0 +1,106 @@
+---
+- name: Require existing virtualization and service prerequisite packages
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/rpm
+      - -q
+      - python3
+      - python3-libs
+      - python3-pyyaml
+      - python3-firewall
+      - polkit
+      - acl
+      - tar
+      - firewalld
+      - libvirt-client
+      - virt-install
+      - qemu-img
+      - policycoreutils
+      - util-linux
+      - systemd
+  changed_when: false
+
+- name: Look for the dedicated managed storage mount of the default class
+  ansible.builtin.command:
+    argv: [/usr/bin/mountpoint, -q, /var/lib/libvirt/images/selfservice]
+  register: _lab_default_mount
+  changed_when: false
+  failed_when: false
+
+- name: Require an existing dedicated managed storage mount
+  ansible.builtin.assert:
+    that: _lab_default_mount.rc == 0
+    fail_msg: >-
+      /var/lib/libvirt/images/selfservice is not a mountpoint; every storage class needs a pool
+      mounted on its root by virt_node_selfservice_pools, and virt_node_selfservice_default_pool
+      must equal lab_selfservice_default_storage_class.
+
+- name: Look for the dedicated managed storage mount of every other storage class
+  ansible.builtin.command:
+    argv: [/usr/bin/mountpoint, -q, '{{ item }}']
+  register: _lab_class_mounts
+  changed_when: false
+  failed_when: false
+  loop: >-
+    {{ lab_selfservice_storage_classes | reject('equalto', lab_selfservice_default_storage_class)
+       | map('regex_replace', '^', '/var/lib/libvirt/images/selfservice-') | list }}
+
+- name: Require an existing dedicated managed storage mount for every other storage class
+  ansible.builtin.assert:
+    that: item.rc == 0
+    fail_msg: >-
+      {{ item.item }} is not a mountpoint; every storage class needs a pool mounted on its root by
+      virt_node_selfservice_pools, and virt_node_selfservice_default_pool must equal
+      lab_selfservice_default_storage_class.
+  loop: '{{ _lab_class_mounts.results }}'
+  loop_control:
+    label: '{{ item.item }}'
+
+- name: Read approved image checksums without changing images
+  ansible.builtin.stat:
+    path: '{{ item.path }}'
+    checksum_algorithm: sha256
+  loop: '{{ lab_selfservice_policy.images }}'
+  loop_control:
+    label: '{{ item.id }}'
+  register: _lab_images
+
+- name: Reject missing or changed approved images
+  ansible.builtin.assert:
+    that:
+      - item.stat.isreg | default(false)
+      - item.stat.checksum | default('') == item.item.sha256
+    fail_msg: 'Approved image {{ item.item.id }} is absent or differs from its reviewed SHA256; prepare it administratively'
+  loop: '{{ _lab_images.results }}'
+  loop_control:
+    label: '{{ item.item.id }}'
+
+- name: Inspect the fixed cloud-init ISO executable
+  ansible.builtin.stat:
+    path: /usr/bin/genisoimage
+    follow: true
+  register: _lab_iso_tool
+
+- name: Require the fixed cloud-init ISO executable
+  ansible.builtin.assert:
+    that:
+      - _lab_iso_tool.stat.isreg | default(false)
+      - _lab_iso_tool.stat.executable | default(false)
+    fail_msg: 'VM provisioning requires executable /usr/bin/genisoimage; install a reviewed provider before deploying self-service'
+
+- name: Inspect prepared policy bridges
+  ansible.builtin.stat:
+    path: '/sys/class/net/{{ item.bridge }}/bridge'
+  loop: '{{ lab_selfservice_policy.networks }}'
+  loop_control:
+    label: '{{ item.id }}'
+  register: _lab_bridges
+
+- name: Require real prepared bridges
+  ansible.builtin.assert:
+    that:
+      - item.stat.isdir | default(false)
+    fail_msg: 'Policy network {{ item.item.id }} requires existing Linux bridge {{ item.item.bridge }}; prepare it administratively'
+  loop: '{{ _lab_bridges.results }}'
+  loop_control:
+    label: '{{ item.item.id }}'

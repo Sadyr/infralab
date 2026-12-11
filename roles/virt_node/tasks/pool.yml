@@ -1,0 +1,44 @@
+---
+- name: Check the self-service pool set
+  ansible.builtin.assert:
+    that:
+      - virt_node_selfservice_pools is mapping
+      - virt_node_selfservice_pools.keys() | list | length <= 8
+      - virt_node_selfservice_pools.keys() | reject('match', '^[a-z][a-z0-9]{0,15}\Z') | list | length == 0
+      - virt_node_selfservice_default_pool is string
+      - virt_node_selfservice_default_pool in virt_node_selfservice_pools
+      - __virt_node_pool_sources | unique | list | length == __virt_node_pool_sources | length
+    fail_msg: >-
+      virt_node_selfservice_pools needs 1 to 8 classes named like ^[a-z][a-z0-9]{0,15}$, a
+      virt_node_selfservice_default_pool that is one of them and no device or file shared between
+      pools; got classes {{ virt_node_selfservice_pools.keys() | list | sort }} and default
+      '{{ virt_node_selfservice_default_pool }}'.
+  vars:
+    __virt_node_pool_sources: >-
+      {{ (virt_node_selfservice_pools.values() | map(attribute='device', default='') | list
+          + virt_node_selfservice_pools.values() | map(attribute='file.path', default='') | list)
+         | reject('equalto', '') | list }}
+
+- name: Check each self-service pool definition
+  ansible.builtin.assert:
+    that:
+      - (virt_node_pool.value.keys() | list | sort) in [['device'], ['file']]
+      - virt_node_pool.value.device is not defined or
+        virt_node_pool.value.device is match('^/dev/(mapper|disk/by-id|disk/by-uuid)/[A-Za-z0-9][A-Za-z0-9_.:+-]*\Z')
+      - virt_node_pool.value.file is not defined or
+        (virt_node_pool.value.file.path is match('^/') and virt_node_pool.value.file.size_gib | int > 0)
+    fail_msg: >-
+      virt_node_selfservice_pools.{{ virt_node_pool.key }} needs exactly one of device (a path
+      directly under /dev/mapper/, /dev/disk/by-id/ or /dev/disk/by-uuid/) or file (absolute path and positive size_gib); got keys
+      {{ virt_node_pool.value.keys() | list | sort }}.
+  loop: "{{ virt_node_selfservice_pools | dict2items }}"
+  loop_control:
+    loop_var: virt_node_pool
+    label: "{{ virt_node_pool.key }}"
+
+- name: Configure each self-service pool
+  ansible.builtin.include_tasks: pool_item.yml
+  loop: "{{ virt_node_selfservice_pools | dict2items }}"
+  loop_control:
+    loop_var: virt_node_pool
+    label: "{{ virt_node_pool.key }}"

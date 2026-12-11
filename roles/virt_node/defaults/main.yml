@@ -1,5 +1,42 @@
 ---
+# Everything the later roles and the self-service need on a minimal Rocky Linux 9: xorriso provides
+# /usr/bin/genisoimage, python3-libvirt and python3-lxml serve community.libvirt (virt_network),
+# python3-pyyaml, polkit, acl and tar (unarchive of the release) are checked by the lab_selfservice
+# preflight.
 virt_node_packages:
   - libvirt
   - qemu-kvm
   - virt-install
+  - xorriso
+  - python3-libvirt
+  - python3-lxml
+  - python3-pyyaml
+  - polkit
+  - acl
+  - tar
+virt_node_guests_parallel_shutdown: 10
+virt_node_guests_shutdown_timeout: 300
+# auto keeps the daemon mode the host runs now; modular or monolithic asks for one.
+virt_node_libvirt_mode: auto
+# A requested mode that differs from the running one is applied only when this is true.
+virt_node_libvirt_convert: false
+virt_node_modular_sockets:
+  - virtqemud.socket
+  - virtnetworkd.socket
+  - virtnodedevd.socket
+  - virtnwfilterd.socket
+  - virtstoraged.socket
+  - virtsecretd.socket
+  - virtinterfaced.socket
+  - virtproxyd.socket
+  - virtlogd.socket
+  - virtlockd.socket
+# Storage class -> {device: /dev/disk/by-id/...} or {file: {path: /var/lib/..., size_gib: 20}} (file
+# only on test hosts). The default pool is mounted on /var/lib/libvirt/images/selfservice, every
+# other pool on /var/lib/libvirt/images/selfservice-<class>.
+virt_node_selfservice_pools: {}
+# The class whose pool owns /var/lib/libvirt/images/selfservice; required when pools are given.
+virt_node_selfservice_default_pool: ''
+# List of {dest: /abs/path.qcow2, src: https://... or /abs/path, sha256: <64 hex>}; with
+# from_controller: true, src is an absolute path on the Ansible controller.
+virt_node_images: []

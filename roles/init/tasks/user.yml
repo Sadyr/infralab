@@ -1,17 +1,72 @@
 ---
+# The loops below run over names only: under -v a result carries its loop item, and a user
+# entry holds password_hash.
+# usermod -u on an account without running processes re-owns its home and leaves files elsewhere with
+# the old UID, so an existing account is never renumbered.
+- name: Refuse an empty account list
+  ansible.builtin.assert:
+    that:
+      - init_users | length > 0
+    fail_msg: >-
+      init_users is empty for {{ inventory_hostname }}: give this host its accounts in its
+      group_vars. The role rewrites /etc/sudoers.d/init from this list as a whole, so an empty
+      list would remove every sudo rule it manages.
+    quiet: true
+
+- name: Read the existing accounts
+  ansible.builtin.getent:
+    database: passwd
+
+- name: Refuse to change the UID of an existing account
+  ansible.builtin.assert:
+    that: >-
+      init_users | selectattr('name', 'equalto', item) | map(attribute='uid', default='') | first | string == ''
+      or item not in getent_passwd
+      or getent_passwd[item][1] | string == (init_users | selectattr('name', 'equalto', item) | map(attribute='uid') | first) | string
+    fail_msg: >-
+      init_users entry {{ item }} asks for uid
+      {{ init_users | selectattr('name', 'equalto', item) | map(attribute='uid', default='') | first }}, but the account
+      exists with uid {{ (getent_passwd[item] | default(['', '?']))[1] }}; the role never changes the UID of an
+      existing account. Correct init_users[].uid (hypervisor UIDs belong in group_vars/virt_node/init_users.yml) or
+      renumber the account by hand.
+    quiet: true
+  loop: "{{ init_users | map(attribute='name') | list }}"
+
 - name: Ensure init user is present
+  vars:
+    init_user: "{{ init_users | selectattr('name', 'equalto', item) | first }}"
   ansible.builtin.user:
-    name: "{{ item['name'] }}"
-    password: "{{ item['password_hash'] | default(omit) }}"
-  loop: "{{ init_users }}"
+    name: "{{ item }}"
+    uid: "{{ init_user['uid'] | default(omit) }}"
+  loop: "{{ init_users | map(attribute='name') | list }}"
 
 - name: Deploy authorized key for init user
+  vars:
+    init_user: "{{ init_users | selectattr('name', 'equalto', item) | first }}"
   ansible.posix.authorized_key:
-    user: "{{ item['name'] }}"
+    user: "{{ item }}"
     state: present
-    key: "{{ item['key'] }}"
-  when: item['key'] is defined
-  loop: "{{ init_users }}"
+    key: "{{ init_user['key'] }}"
+  when: init_user['key'] is defined
+  loop: "{{ init_users | map(attribute='name') | list }}"
+
+# /etc/sudoers.d/init is rewritten from init_users as a whole: an account listed there without a
+# NOPASSWD rule loses passwordless sudo, which locks out the account Ansible connects as.
+- name: Refuse a sudoers file that takes passwordless sudo away from the connecting account
+  vars:
+    init_connecting_user: "{{ ansible_facts['env']['SUDO_USER'] | default('') }}"
+    init_connecting_rules: "{{ init_users | selectattr('name', 'equalto', init_connecting_user) | map(attribute='sudoers_rule', default='') | list }}"
+  ansible.builtin.assert:
+    that: >-
+      init_allow_password_sudo_for_connecting_user | bool
+      or init_connecting_rules | length == 0
+      or 'NOPASSWD' in init_connecting_rules | first
+    fail_msg: >-
+      init_users lists the connecting account {{ init_connecting_user }} with sudoers_rule
+      '{{ init_connecting_rules | first | default('') }}' without NOPASSWD; deploying /etc/sudoers.d/init would
+      remove its passwordless sudo. Add NOPASSWD to its rule, or set
+      init_allow_password_sudo_for_connecting_user: true and run with --ask-become-pass.
+    quiet: true
 
 - name: Deploy sudoers file for init user
   ansible.builtin.template:
@@ -19,12 +74,25 @@
     dest: "/etc/sudoers.d/init"
     owner: "root"
     group: "root"
-    mode: "0644"
-  loop: "{{ init_users }}"
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s
+
+# Passwords change only after the sudoers rules are in place: the first run on a fresh host
+# authenticates sudo with the installer's password, and a new password for the connecting account
+# before its NOPASSWD rule exists makes every later sudo of the run fail.
+- name: Set the password of init user
+  vars:
+    init_user: "{{ init_users | selectattr('name', 'equalto', item) | first }}"
+  ansible.builtin.user:
+    name: "{{ item }}"
+    password: "{{ init_user['password_hash'] | default(omit) }}"
+  loop: "{{ init_users | map(attribute='name') | list }}"
 
 - name: Add users to their specified groups
+  vars:
+    init_user: "{{ init_users | selectattr('name', 'equalto', item) | first }}"
   ansible.builtin.user:
-    name: "{{ item.name }}"
-    groups: "{{ item.groups | join(',') }}"
-    append: yes
-  loop: "{{ init_users }}"
+    name: "{{ item }}"
+    groups: "{{ init_user['groups'] | default([]) }}"
+    append: "{{ init_user['append_groups'] | default(true) }}"
+  loop: "{{ init_users | map(attribute='name') | list }}"

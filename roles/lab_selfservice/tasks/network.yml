@@ -1,0 +1,19 @@
+---
+- name: Apply the base and owner network filters from the installed administrator policy
+  ansible.builtin.command:
+    argv: [/usr/local/sbin/lab-selfservice-admin, network, apply]
+  register: _lab_network_apply
+  changed_when: _lab_network_apply.rc == 0 and (_lab_network_apply.stdout | from_json).changed
+  when: lab_selfservice_manage_network_guard and not ansible_check_mode
+
+- name: Remove the filter definition file of earlier releases
+  ansible.builtin.file:
+    path: /etc/infralab-selfservice/network-filter.xml
+    state: absent
+  when: lab_selfservice_manage_network_guard
+
+- name: Require matching installed guest protection
+  ansible.builtin.command:
+    argv: [/usr/local/sbin/lab-selfservice-admin, network, check]
+  changed_when: false
+  when: not ansible_check_mode

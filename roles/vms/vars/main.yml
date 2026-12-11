@@ -1,12 +1,5 @@
 ---
-# vars file for roles/vm_creation
-#
-cloud_init_output_path: "/storage/ssd"
-pool_path: /storage/ssd
-image_source_path: "/storage/hdd/almalinux_9_cloud_base_image.qcow2"
-os_variant: "almalinux9"
-network: prod-routed
-gateway: 10.10.0.1
-nameserver: 10.10.0.1
-search_domain: cloudit.kz
-
+# Not inputs. Role vars outrank inventory and play variables, so neither can weaken the
+# self-service guard in tasks/main.yml.
+vms_reserved_name_pattern: '^ss-[0-9]+-'
+vms_reserved_disk_path: /var/lib/libvirt/images/selfservice
