@@ -25,3 +25,15 @@ firewalld_services: []
 #    permanent: true
 #    offline: true
 #    immediate: true
+
+# Services removed from a zone, each in runtime and permanent configuration (never a reload or a
+# global cleanup), e.g. installer defaults nobody uses.
+firewalld_services_absent: []
+#  - name: "cockpit"
+#    zone: "public"
+
+firewalld_selfservice_admin: /usr/local/sbin/lab-selfservice-admin
+firewalld_sshd_binary: /usr/sbin/sshd
+# Read-only, before a cleanup: the ports of each service it would remove.
+firewalld_cmd_binary: /usr/bin/firewall-cmd
+firewalld_ssh_ports: []

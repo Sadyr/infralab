@@ -1,0 +1,181 @@
+---
+# Participant accounts: created or completed, never removed. An existing account keeps its UID
+# (the policy binds ownership to it) and its other SSH keys; with append false its supplementary
+# groups are set exactly (lab-selfservice and lab-selfservice-accounts for an enabled user,
+# lab-selfservice-accounts alone otherwise, so disabling never lifts fapolicyd or Polkit denies).
+# The inputs are validated in inputs.yml before any change. No task runs as a participant: the
+# participant controls its home, so root writes the keys to /etc/ssh/authorized_keys.d, which
+# sshd reads after the home path (role init, init_hardening_sshd_settings).
+
+# Made before any account change: keys written where sshd does not look would lock the
+# participants out of nothing but also give them no way in. Every account with keys is checked,
+# because a Match block can differ per user. Not in check mode: sshd -T needs root and the host
+# keys of the machine that runs the play.
+- name: Read the sshd settings that apply to each account with keys
+  ansible.builtin.command:
+    argv:
+      - /usr/sbin/sshd
+      - -T
+      - -C
+      - 'user={{ item }},host=localhost,addr=127.0.0.1'
+  loop: '{{ lab_selfservice_account_keys.keys() | list }}'
+  register: _lab_sshd_effective
+  changed_when: false
+  when:
+    - not ansible_check_mode
+    - lab_selfservice_account_keys | length > 0
+
+- name: Refuse to write keys outside the home while sshd does not read them for an account
+  ansible.builtin.assert:
+    that: >-
+      '/etc/ssh/authorized_keys.d/%u' in
+      (item.stdout_lines | select('match', '^authorizedkeysfile ') | join(' ') | split(' '))
+    fail_msg: >-
+      sshd on {{ inventory_hostname }} does not list /etc/ssh/authorized_keys.d/%u in
+      AuthorizedKeysFile for {{ item.item }}, so the keys of lab_selfservice_account_keys would not
+      be read: run the init role with init_hardening first. No account was changed.
+    quiet: true
+  loop: '{{ _lab_sshd_effective.results }}'
+  loop_control:
+    label: '{{ item.item }}'
+  when:
+    - not ansible_check_mode
+    - lab_selfservice_account_keys | length > 0
+
+- name: Create the dedicated authorization group before assigning members
+  ansible.builtin.group:
+    name: '{{ item }}'
+    system: true
+    state: present
+  loop:
+    - lab-selfservice
+    - lab-selfservice-accounts
+
+- name: Look up existing policy accounts
+  ansible.builtin.getent:
+    database: passwd
+    key: '{{ item.username }}'
+    fail_key: false
+  loop: '{{ lab_selfservice_policy.users }}'
+  loop_control:
+    label: '{{ item.username }}'
+  register: _lab_account_lookup
+
+- name: Refuse to change the UID of an existing account
+  ansible.builtin.assert:
+    that: >-
+      item.ansible_facts.getent_passwd[item.item.username] is none or
+      (item.ansible_facts.getent_passwd[item.item.username][1] | int) == (item.item.uid | int)
+    fail_msg: >-
+      Account {{ item.item.username }} exists with a UID other than the policy UID
+      {{ item.item.uid }}; the role never changes an existing UID.
+  loop: '{{ _lab_account_lookup.results }}'
+  loop_control:
+    label: '{{ item.item.username }}'
+
+# The same check enforcement.yml runs later, made before the user task below would set the
+# supplementary groups of an administrator named in the policy by mistake.
+- name: Refuse a privileged existing account before changing any account
+  ansible.builtin.command:
+    argv:
+      - /usr/local/sbin/lab-selfservice-admin
+      - account-check
+      - '{{ item.item.username }}'
+      - '{{ item.item.uid | string }}'
+  loop: '{{ _lab_account_lookup.results }}'
+  loop_control:
+    label: '{{ item.item.username }}'
+  when: item.ansible_facts.getent_passwd[item.item.username] is not none
+  changed_when: false
+
+- name: Create or complete the policy accounts
+  ansible.builtin.user:
+    name: '{{ item.username }}'
+    uid: '{{ item.uid }}'
+    shell: /bin/bash
+    create_home: true
+    groups: "{{ ['lab-selfservice', 'lab-selfservice-accounts'] if item.enabled else ['lab-selfservice-accounts'] }}"
+    append: false
+  loop: '{{ lab_selfservice_policy.users }}'
+  loop_control:
+    label: '{{ item.username }}'
+
+# useradd gives every new account a subordinate ID range. With none, newuidmap maps only the
+# account's own UID, so every process of a participant keeps that UID and the host egress filter
+# (meta skuid) matches it.
+- name: Remove the subordinate ID ranges of the participant accounts
+  ansible.builtin.lineinfile:
+    path: '{{ item.1 }}'
+    regexp: '^(?:{{ item.0.username }}|{{ item.0.uid }}):'
+    state: absent
+  loop: "{{ lab_selfservice_policy.users | product(['/etc/subuid', '/etc/subgid']) | list }}"
+  loop_control:
+    label: '{{ item.0.username }} {{ item.1 }}'
+
+- name: Create the directory of the root-owned participant keys
+  ansible.builtin.file:
+    path: /etc/ssh/authorized_keys.d
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+  when: lab_selfservice_account_keys | length > 0
+
+# The whole file is the policy's keys; another key in the home keeps working through the first
+# AuthorizedKeysFile path. No setype: the policy default label of /etc applies and sshd reads it.
+- name: Write the public keys of each account that has keys
+  ansible.builtin.copy:
+    dest: '/etc/ssh/authorized_keys.d/{{ item.key }}'
+    content: "{{ item.value | map('trim') | join('\\n') }}\n"
+    owner: root
+    group: root
+    mode: '0644'
+  loop: '{{ lab_selfservice_account_keys | dict2items }}'
+  loop_control:
+    label: '{{ item.key }}'
+
+# Only the names of policy accounts: another file of the directory is never touched.
+- name: Remove the key files of policy accounts without keys
+  ansible.builtin.file:
+    path: '/etc/ssh/authorized_keys.d/{{ item }}'
+    state: absent
+  loop: >-
+    {{ lab_selfservice_policy.users | map(attribute='username') | list |
+       difference(lab_selfservice_account_keys.keys() | list) }}
+
+# A disabled account keeps its UID and files but loses its running sessions and user manager.
+# loginctl exits 1 for an account that is not logged in; that exact message is not an error.
+- name: End the sessions of disabled participants
+  ansible.builtin.command:
+    argv: [/usr/bin/loginctl, terminate-user, '{{ item.item.username }}']
+  register: _lab_terminate
+  changed_when: _lab_terminate.rc == 0
+  failed_when:
+    - _lab_terminate.rc != 0
+    - _lab_terminate.stderr is not search('User ID [0-9]+ is not logged in or lingering')
+  loop: '{{ _lab_account_lookup.results }}'
+  loop_control:
+    label: '{{ item.item.username }}'
+  when:
+    - not item.item.enabled
+    - item.ansible_facts.getent_passwd[item.item.username] is not none
+
+- name: Look for lingering of disabled participants
+  ansible.builtin.stat:
+    path: '/var/lib/systemd/linger/{{ item.item.username }}'
+  register: _lab_linger
+  loop: '{{ _lab_account_lookup.results }}'
+  loop_control:
+    label: '{{ item.item.username }}'
+  when: not item.item.enabled
+
+- name: Switch off lingering of disabled participants
+  ansible.builtin.command:
+    argv: [/usr/bin/loginctl, disable-linger, '{{ item.item.item.username }}']
+  changed_when: true
+  loop: '{{ _lab_linger.results }}'
+  loop_control:
+    label: '{{ item.item.item.username }}'
+  when:
+    - item.stat is defined
+    - item.stat.exists

@@ -1,17 +1,51 @@
 ---
+- name: Refuse names and disk paths reserved for self-service
+  ansible.builtin.assert:
+    that:
+      - item.name is not match(vms_reserved_name_pattern)
+      - item.disk is not defined or __vms_guard_paths | select('match', __vms_guard_reserved) | list | length == 0
+    fail_msg: >-
+      VM {{ item.name }} uses a name matching {{ vms_reserved_name_pattern }} or a disk or file
+      path at or below {{ vms_reserved_disk_path }}; this name space belongs to self-service, not
+      to this role (the roots of further storage classes, {{ vms_reserved_disk_path }}-<class>,
+      belong to it too).
+    quiet: true
+  vars:
+    # Each storage class has its own root, <reserved path>-<class>; the class name pattern is the one
+    # the service enforces.
+    __vms_guard_reserved: '^{{ vms_reserved_disk_path | ansible.builtin.normpath | ansible.builtin.regex_escape }}(-[a-z][a-z0-9]{0,15})?(/|$)'
+    # disk.yml and cloudinit.yml write exactly these four files; a name with ../ can leave
+    # disk.path, and a name ending in /.. is folded only before the suffix is appended, so the
+    # directory and each written file path are checked, not the <disk.path>/<name> stem.
+    __vms_guard_paths:
+      - '{{ item.disk.path | ansible.builtin.normpath }}'
+      - "{{ (item.disk.path ~ '/' ~ item.name ~ '.qcow2') | ansible.builtin.normpath }}"
+      - "{{ (item.disk.path ~ '/' ~ item.name ~ '-user-data') | ansible.builtin.normpath }}"
+      - "{{ (item.disk.path ~ '/' ~ item.name ~ '-meta-data') | ansible.builtin.normpath }}"
+      - "{{ (item.disk.path ~ '/' ~ item.name ~ '-network-config') | ansible.builtin.normpath }}"
+  loop: '{{ vms }}'
+  loop_control:
+    label: '{{ item.name }}'
+
 - name: Get all VMS on the hypervisor
-  command:
-    cmd: "virsh list --all --name"
+  ansible.builtin.command:
+    argv: [/usr/bin/virsh, -c, "{{ vms_libvirt_uri }}", list, --all, --name]
   register: __vms_virsh_list
   changed_when: false
 
 - name: Extract all VM list from virsh command output
-  set_fact:
+  ansible.builtin.set_fact:
     __vms_on_node: "{{ __vms_virsh_list.stdout_lines | list }}"
 
-- ansible.builtin.import_tasks: cloudinit.yml
-- ansible.builtin.import_tasks: image.yml
-- ansible.builtin.import_tasks: disk.yml
-- ansible.builtin.import_tasks: vms.yml
+- name: Validate source image before creating artifacts
+  ansible.builtin.import_tasks: image.yml
+  when: vms | selectattr("state", "defined") | selectattr("state", "equalto", "present") | rejectattr("name", "in", __vms_on_node) | list | length > 0
 
+- name: Prepare administrative cloud-init
+  ansible.builtin.import_tasks: cloudinit.yml
 
+- name: Prepare administrative disks
+  ansible.builtin.import_tasks: disk.yml
+
+- name: Apply administrative domains
+  ansible.builtin.import_tasks: vms.yml
