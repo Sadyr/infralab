@@ -90,6 +90,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Role `virt_node`: in modular mode `virtnwfilterd` no longer exits when idle and gets
+  `IPAddressDeny=any`. Every start rebuilt the rules of all guests and asked DNS for their addresses,
+  and libvirt calls waited up to two minutes for it.
 - Role `lab_selfservice`: `/dev/kvm` stays 0660 when a package installation runs
   `systemd-tmpfiles --create`; systemd's own 0666 line won until the next boot.
 - Role `virt_node`: a pool `device` given as a symlink (`/dev/mapper/...`, `/dev/disk/by-id/...`)

@@ -13,6 +13,11 @@ monolithic units are still enabled therefore changes them, even with `auto`. In 
 role stops and disables the modular daemons (`virtlogd` and `virtlockd` stay, `libvirtd` uses them
 too) and starts `libvirtd`.
 
+In modular mode `/etc/systemd/system/virtnwfilterd.service.d/50-infralab.conf` keeps the daemon
+running (`VIRTNWFILTERD_ARGS` without `--timeout`) and sets `IPAddressDeny=any`. Each start rebuilds
+the rules of all guests and lists them with `iptables -L`, DNS lookups included: with four guests the
+next libvirt call waited up to two minutes.
+
 ## Variables
 
 | Variable | Default | Meaning |

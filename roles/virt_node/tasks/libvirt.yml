@@ -93,6 +93,40 @@
     - libvirtd.service
   when: virt_node_effective_mode == 'modular'
 
+# virtnwfilterd exits after 120 idle seconds, and every start rebuilds the rules of all guests while
+# the next libvirt call waits. Its `iptables -L` without -n also asks DNS for every address of the
+# filter table. On node01 with four guests that call waited up to two minutes; without DNS still 14 s,
+# and more with every guest. So the daemon stays up and gets no IP traffic: it uses only unix,
+# netlink and packet sockets.
+- name: Create the virtnwfilterd drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/virtnwfilterd.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+  when: virt_node_effective_mode == 'modular'
+
+- name: Keep virtnwfilterd running and away from DNS
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible (role virt_node): no exit when idle, no DNS lookups by its iptables -L.
+      [Service]
+      Environment=VIRTNWFILTERD_ARGS=
+      IPAddressDeny=any
+    dest: /etc/systemd/system/virtnwfilterd.service.d/50-infralab.conf
+    owner: root
+    group: root
+    mode: '0644'
+  register: virt_node_nwfilterd_dropin
+  when: virt_node_effective_mode == 'modular'
+
+# No restart: a daemon started before exits when idle, and its next start has the settings.
+- name: Reload systemd after the virtnwfilterd drop-in changed  # noqa: no-handler
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when: virt_node_nwfilterd_dropin is changed
+
 - name: Enable and start the modular libvirt sockets
   ansible.builtin.systemd_service:
     name: "{{ item }}"
