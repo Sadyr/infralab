@@ -315,7 +315,8 @@ No input is a secret, and the role uses no `no_log`. Keep credentials out of the
    participant slice drop-ins (`CPUQuota`, `MemoryMax`, `MemorySwapMax=0`, `TasksMax`, from the
    `participant_*` settings) as `/etc/systemd/system/user-<uid>.slice.d/50-selfservice.conf`,
    writes the KVM udev rule `/etc/udev/rules.d/99-infralab-selfservice-kvm.rules` and restricts
-   `/dev/kvm` to root and group `kvm` (0660).
+   `/dev/kvm` to root and group `kvm` (0660). `/etc/tmpfiles.d/zz-infralab-selfservice-kvm.conf`
+   keeps that mode when a package installation runs `systemd-tmpfiles --create`.
 9. Runs `lab-selfservice-admin check --wait 300`, then `verify-install` (the installed trees must
    equal the manifest exactly), then, with `lab_selfservice_manage_fapolicyd`, the fapolicyd
    restriction of participants (see Inputs). With the switch off, it removes this role's fapolicyd

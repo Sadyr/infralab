@@ -52,6 +52,19 @@
         mode: '0644'
       notify: Reload participant KVM rules
 
+    # systemd ships `z /dev/kvm 0666` (static-nodes-permissions.conf) and every package with a
+    # tmpfiles.d file runs `systemd-tmpfiles --create`, which undoes the udev rule until the next
+    # boot. Of several `z` lines for one path the last one wins, so this name must sort after it.
+    - name: Keep the KVM permissions when a package runs systemd-tmpfiles
+      ansible.builtin.copy:
+        content: |
+          # Managed by Ansible (role lab_selfservice).
+          z /dev/kvm 0660 root kvm -
+        dest: /etc/tmpfiles.d/zz-infralab-selfservice-kvm.conf
+        owner: root
+        group: root
+        mode: '0644'
+
     - name: Restrict the current KVM device to administrators and QEMU
       ansible.builtin.file:
         path: /dev/kvm

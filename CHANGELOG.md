@@ -90,6 +90,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Role `lab_selfservice`: `/dev/kvm` stays 0660 when a package installation runs
+  `systemd-tmpfiles --create`; systemd's own 0666 line won until the next boot.
 - Role `virt_node`: a pool `device` given as a symlink (`/dev/mapper/...`, `/dev/disk/by-id/...`)
   was refused as not a block device.
 - Role `firewalld`: `firewalld_ports` were applied only when `firewalld_services` was non-empty.
