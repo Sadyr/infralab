@@ -1,0 +1,101 @@
+// Managed by sadyr0012.infralab.monitoring.
+logging {
+	level = "warn"
+}
+
+prometheus.remote_write "vm" {
+	endpoint {
+		url = "http://{{ monitoring_server_address }}:9090/api/v1/write"
+	}
+}
+
+loki.write "vm" {
+	endpoint {
+		url = "http://{{ monitoring_server_address }}:3100/loki/api/v1/push"
+	}
+}
+
+prometheus.exporter.unix "node" {
+	enable_collectors = ["systemd"]
+
+	systemd {
+		unit_include = ".+\\.(service|timer|mount|socket)"
+	}
+
+	textfile {
+		directory = "/var/lib/infralab-monitoring"
+	}
+}
+
+discovery.relabel "node" {
+	targets = prometheus.exporter.unix.node.targets
+
+	rule {
+		target_label = "job"
+		replacement  = "node"
+	}
+
+	rule {
+		target_label = "instance"
+		replacement  = "{{ monitoring_node_name }}"
+	}
+}
+
+prometheus.scrape "node" {
+	targets         = discovery.relabel.node.output
+	scrape_interval = "{{ monitoring_scrape_interval }}"
+	forward_to      = [prometheus.relabel.node.receiver]
+}
+
+// Every unit has one series per state; the alerts and dashboards need these two.
+prometheus.relabel "node" {
+	forward_to = [prometheus.remote_write.vm.receiver]
+
+	rule {
+		source_labels = ["__name__", "state"]
+		regex         = "node_systemd_unit_state;(activating|deactivating|inactive)"
+		action        = "drop"
+	}
+}
+
+prometheus.scrape "libvirt" {
+	targets = [{
+		"__address__" = "127.0.0.1:9177",
+		"job"         = "libvirt",
+		"instance"    = "{{ monitoring_node_name }}",
+	}]
+	scrape_interval = "{{ monitoring_scrape_interval }}"
+	forward_to      = [prometheus.remote_write.vm.receiver]
+}
+
+loki.relabel "journal" {
+	forward_to = []
+
+	rule {
+		source_labels = ["__journal__systemd_unit"]
+		target_label  = "unit"
+	}
+
+	// One label value for all login sessions: each value is a stream of its own in Loki.
+	rule {
+		source_labels = ["__journal__systemd_unit"]
+		regex         = "session-.+\\.scope"
+		target_label  = "unit"
+		replacement   = "session.scope"
+	}
+
+	rule {
+		source_labels = ["__journal_priority_keyword"]
+		target_label  = "priority"
+	}
+}
+
+loki.source.journal "node" {
+	max_age       = "12h"
+	relabel_rules = loki.relabel.journal.rules
+	forward_to    = [loki.write.vm.receiver]
+	labels        = {
+		job  = "journal",
+		host = "{{ monitoring_node_name }}",
+	}
+}

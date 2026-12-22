@@ -1,0 +1,56 @@
+---
+# __node__ becomes monitoring_node_name. An alert fires for every series its expression returns.
+# The texts use Grafana's own template syntax, hence !unsafe.
+__monitoring_alerts:
+  - uid: raid
+    for: 0s
+    expr: infralab_raid_healthy == 0
+    title: !unsafe 'RAID: {{ $labels.kind }} {{ $labels.id }} is {{ $labels.state }}'
+    summary: Look at the controller in iDRAC and replace the failed part.
+  - uid: raid-stale
+    for: 0s
+    expr: time() - infralab_raid_timestamp_seconds > 1800
+    title: No RAID state for 30 minutes
+    summary: 'Run on the hypervisor: journalctl -u infralab-monitoring-collect'
+  - uid: disk-full
+    for: 5m
+    expr: 100 * (1 - node_filesystem_avail_bytes{fstype=~"xfs|ext4"} / node_filesystem_size_bytes{fstype=~"xfs|ext4"}) > 90
+    title: !unsafe '{{ $labels.instance }}: {{ $labels.mountpoint }} is over 90 % full'
+    summary: Free space or extend the volume. VMs on a full pool are paused.
+  - uid: disk-trend
+    for: 1h
+    expr: >-
+      100 * (1 - node_filesystem_avail_bytes{fstype=~"xfs|ext4"} / node_filesystem_size_bytes{fstype=~"xfs|ext4"}) > 60
+      and predict_linear(node_filesystem_avail_bytes{fstype=~"xfs|ext4"}[6h], 86400) < 0
+    title: !unsafe '{{ $labels.instance }}: {{ $labels.mountpoint }} will be full within a day'
+    summary: Find what is growing before the space runs out.
+  - uid: memory
+    for: 10m
+    expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.05
+    title: !unsafe '{{ $labels.instance }}: less than 5 % of memory is available'
+    summary: Stop a VM or lower the memory of one before the OOM killer picks it.
+  - uid: oom
+    for: 0s
+    expr: increase(node_vmstat_oom_kill[10m]) > 0
+    title: !unsafe '{{ $labels.instance }}: the OOM killer ended a process'
+    summary: 'See which one: journalctl -k | grep -i oom'
+  - uid: failed-unit
+    for: 10m
+    expr: node_systemd_unit_state{state="failed",name!="dnf-makecache.service"} == 1
+    title: !unsafe '{{ $labels.instance }}: {{ $labels.name }} failed'
+    summary: !unsafe 'Run on the hypervisor: systemctl status {{ $labels.name }}'
+  - uid: backup-old
+    for: 0s
+    expr: time() - infralab_selfservice_last_backup_timestamp_seconds > 180000
+    title: No self-service backup for 50 hours
+    summary: 'Run on the hypervisor: systemctl status infralab-selfservice-backup.timer'
+  - uid: libvirt-down
+    for: 5m
+    expr: libvirt_up == 0 or up{job="libvirt"} == 0
+    title: !unsafe '{{ $labels.instance }}: libvirt does not answer'
+    summary: 'Run on the hypervisor: systemctl status virtqemud prometheus-libvirt-exporter'
+  - uid: no-data
+    for: 0s
+    expr: absent_over_time(node_time_seconds{instance="__node__"}[5m])
+    title: No data from the hypervisor for 5 minutes
+    summary: Check that it is up, then alloy.service on it.

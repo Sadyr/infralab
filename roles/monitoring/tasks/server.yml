@@ -1,0 +1,132 @@
+---
+- name: Configure the package repository
+  ansible.builtin.import_tasks: repository.yml
+
+- name: Install EPEL
+  ansible.builtin.dnf:
+    name: epel-release
+    state: present
+
+- name: Install the packages of Rocky Linux and EPEL
+  ansible.builtin.dnf:
+    name:
+      - chrony
+      - dnf-automatic
+      - firewalld
+      - node-exporter
+      - openssl
+      - prometheus
+      - python3-firewall
+    state: present
+
+- name: Install Grafana and Loki
+  ansible.builtin.dnf:
+    name:
+      - "grafana-{{ monitoring_grafana_version }}"
+      - "loki-{{ monitoring_loki_version }}"
+    enablerepo: grafana
+    state: present
+    allow_downgrade: true
+  notify:
+    - Restart Grafana
+    - Restart Loki
+
+- name: Start the firewall
+  ansible.builtin.systemd_service:
+    name: firewalld
+    state: started
+    enabled: true
+
+- name: Open Grafana
+  ansible.posix.firewalld:
+    port: 3000/tcp
+    zone: public
+    state: enabled
+    permanent: true
+    immediate: true
+
+- name: Accept metrics and logs from the hypervisor only
+  ansible.posix.firewalld:
+    rich_rule: 'rule family="ipv4" source address="{{ monitoring_node_address }}" port port="{{ item }}" protocol="tcp" accept'
+    zone: public
+    state: enabled
+    permanent: true
+    immediate: true
+  loop: ['9090', '3100']
+
+- name: Install updates of Rocky Linux and EPEL automatically
+  community.general.ini_file:
+    path: /etc/dnf/automatic.conf
+    section: commands
+    option: "{{ item.key }}"
+    value: "{{ item.value }}"
+    owner: root
+    group: root
+    mode: '0644'
+  loop:
+    - {key: upgrade_type, value: default}
+    - {key: download_updates, value: 'yes'}
+    - {key: apply_updates, value: 'yes'}
+  loop_control:
+    label: "{{ item.key }}"
+
+- name: Configure Prometheus
+  ansible.builtin.template:
+    src: prometheus.yml.j2
+    dest: /etc/prometheus/prometheus.yml
+    owner: root
+    group: prometheus
+    mode: '0640'
+    validate: /usr/bin/promtool check config %s
+  notify: Restart Prometheus
+
+- name: Set the Prometheus arguments
+  ansible.builtin.template:
+    src: prometheus.default.j2
+    dest: /etc/default/prometheus
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart Prometheus
+
+- name: Keep the node exporter of the VM on loopback
+  ansible.builtin.copy:
+    dest: /etc/default/prometheus-node-exporter
+    content: |
+      # Managed by sadyr0012.infralab.monitoring.
+      ARGS='--web.listen-address=127.0.0.1:9100'
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart the node exporter
+
+- name: Create the Loki data directory
+  ansible.builtin.file:
+    path: /var/lib/loki
+    state: directory
+    owner: loki
+    group: loki
+    mode: '0750'
+
+- name: Configure Loki
+  ansible.builtin.template:
+    src: loki.yml.j2
+    dest: /etc/loki/config.yml
+    owner: root
+    group: loki
+    mode: '0640'
+    validate: /usr/bin/loki -verify-config -config.file=%s
+  notify: Restart Loki
+
+- name: Configure Grafana
+  ansible.builtin.import_tasks: grafana.yml
+
+- name: Deploy the heartbeat
+  ansible.builtin.import_tasks: ping.yml
+  vars:
+    __monitoring_ping_url: "{{ monitoring_healthchecks_server_url }}"
+    __monitoring_ping_subject: the monitoring VM
+    __monitoring_ping_requires:
+      - http://127.0.0.1:9090/-/ready
+      - http://127.0.0.1:3100/ready
+      - https://127.0.0.1:3000/api/health

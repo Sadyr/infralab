@@ -1,0 +1,6 @@
+---
+- name: Refuse a run without an entry point
+  ansible.builtin.fail:
+    msg: >-
+      Role monitoring has no default part: include it with tasks_from secrets.yml, server.yml (the
+      monitoring VM) or node.yml (the hypervisor).

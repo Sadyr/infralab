@@ -1,0 +1,15 @@
+# Managed by sadyr0012.infralab.monitoring.
+[Unit]
+Description=Tell Healthchecks.io that {{ __monitoring_ping_subject }} is alive
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+{% for url in __monitoring_ping_requires %}
+ExecStartPre=/usr/bin/curl --silent --show-error --fail --insecure --max-time 10 --output /dev/null {{ url }}
+{% endfor %}
+# A failed ping is reported by Healthchecks.io itself; a failed unit would add nothing.
+ExecStart=-/usr/bin/curl --config ${CREDENTIALS_DIRECTORY}/ping.curl
+LoadCredential=ping.curl:/etc/infralab-monitoring/ping.curl

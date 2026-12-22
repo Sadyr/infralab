@@ -1,0 +1,26 @@
+# Managed by sadyr0012.infralab.monitoring. Secrets come from /etc/grafana/infralab.env.
+[server]
+protocol = https
+http_port = 3000
+root_url = https://{{ monitoring_external_address }}:3000/
+cert_file = /etc/grafana/tls/grafana.crt
+cert_key = /etc/grafana/tls/grafana.key
+
+[security]
+admin_user = {{ monitoring_grafana_admins[0].login }}
+cookie_secure = true
+
+[users]
+allow_sign_up = false
+auto_assign_org_role = Admin
+
+[auth.anonymous]
+enabled = false
+
+[analytics]
+reporting_enabled = false
+check_for_updates = false
+check_for_plugin_updates = false
+
+[news]
+news_feed_enabled = false

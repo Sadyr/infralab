@@ -1,0 +1,25 @@
+# Managed by sadyr0012.infralab.monitoring. Grafana takes $TELEGRAM_* from its environment.
+apiVersion: 1
+contactPoints:
+  - orgId: 1
+    name: telegram
+    receivers:
+      - uid: telegram
+        type: telegram
+        disableResolveMessage: false
+        settings:
+          bottoken: $TELEGRAM_BOT_TOKEN
+          chatid: "$TELEGRAM_CHAT_ID"
+          parse_mode: None
+          message: |
+            {% raw %}{{ range .Alerts }}{{ if eq .Status "firing" }}🔴{{ else }}🟢 OK:{{ end }} {{ .Annotations.title }}
+            {{ .Annotations.summary }}
+            {{ end }}{% endraw %}
+
+policies:
+  - orgId: 1
+    receiver: telegram
+    group_by: [alertname]
+    group_wait: 30s
+    group_interval: 5m
+    repeat_interval: 12h

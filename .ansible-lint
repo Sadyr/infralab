@@ -6,7 +6,7 @@ offline: true
 skip_list:
   - galaxy[version-incorrect]
 
-# Linted: roles/lab_selfservice, roles/vms, roles/virt_node and
+# Linted: roles/lab_selfservice, roles/monitoring, roles/vms, roles/virt_node and
 # roles/firewalld/tasks/unmanaged_objects.yml. Every other role is legacy: it predates this
 # configuration and is not linted until it is reworked. Within roles/firewalld only the cleanup
 # file is maintained.

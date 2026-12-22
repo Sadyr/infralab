@@ -1,0 +1,34 @@
+---
+# curl reads the URL from the credential: process arguments are visible to every local user.
+- name: Create the configuration directory
+  ansible.builtin.file:
+    path: /etc/infralab-monitoring
+    state: directory
+    owner: root
+    group: root
+    mode: '0700'
+
+- name: Write the heartbeat URL
+  ansible.builtin.template:
+    src: ping.curl.j2
+    dest: /etc/infralab-monitoring/ping.curl
+    owner: root
+    group: root
+    mode: '0600'
+  no_log: true
+
+- name: Deploy the heartbeat units
+  ansible.builtin.template:
+    src: "ping.{{ item }}.j2"
+    dest: "/etc/systemd/system/infralab-monitoring-ping.{{ item }}"
+    owner: root
+    group: root
+    mode: '0644'
+  loop: [service, timer]
+
+- name: Enable the heartbeat timer
+  ansible.builtin.systemd_service:
+    name: infralab-monitoring-ping.timer
+    state: started
+    enabled: true
+    daemon_reload: true

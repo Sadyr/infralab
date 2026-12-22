@@ -1,0 +1,37 @@
+# Managed by sadyr0012.infralab.monitoring.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: hypervisor
+    folder: {{ monitoring_node_name }}
+    interval: 60s
+    rules:
+{% for rule in __monitoring_alerts %}
+{% set text = monitoring_alert_texts[rule.uid] | default(rule) %}
+      - uid: {{ rule.uid }}
+        title: {{ rule.uid }}
+        condition: fires
+        for: {{ rule.for }}
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          title: {{ text.title | to_json(ensure_ascii=False) }}
+          summary: {{ text.summary | to_json(ensure_ascii=False) }}
+        data:
+          # The rule fires for every series the expression returns; "* 0 + 1" hides its value.
+          - refId: query
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: prometheus
+            model:
+              refId: query
+              instant: true
+              expr: {{ ('(' ~ (rule.expr | replace('__node__', monitoring_node_name)) ~ ') * 0 + 1') | to_json }}
+          - refId: fires
+            datasourceUid: __expr__
+            model:
+              refId: fires
+              type: threshold
+              expression: query
+              conditions:
+                - evaluator: {type: gt, params: [0]}
+{% endfor %}
