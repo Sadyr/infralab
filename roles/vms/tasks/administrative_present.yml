@@ -24,3 +24,9 @@
           item.disk.path ~ '/' ~ item.name ~ '-meta-data,network-config=' ~
           item.disk.path ~ '/' ~ item.name ~ '-network-config'] + __vms_network_arguments }}
   changed_when: true
+
+# virt-install starts the first boot with cloud-init as an installation, whose reboot switches the VM off.
+- name: Let the first reboot restart administrative domain
+  ansible.builtin.command:
+    argv: [/usr/bin/virsh, -c, '{{ vms_libvirt_uri }}', set-lifecycle-action, --domain, '{{ item.name }}', --type, reboot, --action, restart, --live]
+  changed_when: true

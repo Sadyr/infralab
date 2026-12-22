@@ -98,6 +98,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Role `init`: the first run on a host without a tmpfs on `/tmp` failed on ansible-core 2.19 and newer
   ("Module result deserialization failed"): the module's own files disappeared under the new mount.
   That task now unpacks in `/root`.
+- Role `vms`: a new VM survives its first reboot. virt-install starts the first boot so that a reboot from inside
+  switched the VM off until somebody started it.
 - Role `virt_node`: `/var/log/journal` belongs to the group `systemd-journal` from the start. journald created
   it with the group `root`, so members of that group could not read the journals of users.
 - Role `virt_node`: in modular mode `virtnwfilterd` no longer exits when idle and gets
