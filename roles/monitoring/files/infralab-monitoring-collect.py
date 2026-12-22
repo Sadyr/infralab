@@ -15,7 +15,7 @@ from calendar import timegm
 from pathlib import Path
 from typing import NamedTuple, NoReturn
 
-# `perccli /c0 show all J`, from the documented format; adjust here if the controller differs.
+# `perccli /c0 show all J nolog`; the keys are those of perccli 007.0318.
 CONTROLLERS = "Controllers"
 COMMAND_STATUS = "Command Status"
 COMMAND_RESULT = "Status"
@@ -27,15 +27,40 @@ CONTROLLER_STATE = "Controller Status"
 RAID_LISTS = (
     ("virtual_drive", "VD LIST", "DG/VD"),
     ("physical_drive", "PD LIST", "EID:Slt"),
-    ("battery", "BBU_Info", "Model"),
 )
 ITEM_STATE = "State"
 HEALTHY_STATES = {
     "controller": frozenset({"Optimal"}),
     "virtual_drive": frozenset({"Optl"}),
     "physical_drive": frozenset({"Onln", "UGood", "GHS", "DHS"}),
-    "battery": frozenset({"Optimal"}),
 }
+BATTERY_STATE = "BBU Status"
+# The bits of the battery state, lowest first: MFI_BBU_STATE_* in sys/dev/ic/mfireg.h of OpenBSD.
+BATTERY_BITS = (
+    "pack missing",
+    "voltage low",
+    "temperature high",
+    "charging",
+    "discharging",
+    "learn cycle requested",
+    "learn cycle active",
+    "learn cycle failed",
+    "learn cycle timeout",
+    "I2C error",
+    "replace pack",
+    "low capacity",
+    "periodic learn required",
+)
+# The controller itself discharges and charges the battery in every learn cycle.
+BATTERY_ROUTINE = frozenset(
+    {
+        "charging",
+        "discharging",
+        "learn cycle requested",
+        "learn cycle active",
+        "periodic learn required",
+    }
+)
 
 COMMAND_TIMEOUT = 60.0
 COMMAND_ENVIRONMENT = {"PATH": "/usr/sbin:/usr/bin", "LC_ALL": "C"}
@@ -102,6 +127,21 @@ def _part(kind: str, identifier: str, state: str) -> RaidPart:
     return RaidPart(kind, identifier, state, state in HEALTHY_STATES[kind])
 
 
+def _battery(section: dict[str, object], where: str) -> RaidPart:
+    value = _member(section, BATTERY_STATE, where)
+    if isinstance(value, str):
+        # "NA": the controller sees no battery.
+        return RaidPart("battery", "BBU", value, False)
+    if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+        raise CollectError(f"parse {where}: key {BATTERY_STATE!r} is not a set of bits: {value!r}")
+    names = [
+        BATTERY_BITS[bit] if bit < len(BATTERY_BITS) else f"bit {bit}"
+        for bit in range(value.bit_length())
+        if value >> bit & 1
+    ]
+    return RaidPart("battery", "BBU", ", ".join(names) or "OK", BATTERY_ROUTINE.issuperset(names))
+
+
 def parse_raid(text: str) -> list[RaidPart]:
     where = "perccli output"
     top = _object(_document(text, where), where)
@@ -129,6 +169,7 @@ def parse_raid(text: str) -> list[RaidPart]:
                 raise CollectError(f"parse {where}: duplicate {kind} id {identifier!r}")
             seen.add((kind, identifier))
             parts.append(_part(kind, identifier, _string(item, ITEM_STATE, f"{where}: {listing}")))
+    parts.append(_battery(section, f"{where}: {CONTROLLER_SECTION}"))
     return parts
 
 
@@ -288,7 +329,7 @@ def _collect(argv: list[str] | None, timeout: float) -> None:
     backup = last_backup(backups)
     raid = None
     if perccli is not None:
-        raid = parse_raid(_run([perccli, "/c0", "show", "all", "J"], timeout))
+        raid = parse_raid(_run([perccli, "/c0", "show", "all", "J", "nolog"], timeout))
     _write(output, render(status, backup, raid, int(time.time())))
 
 
