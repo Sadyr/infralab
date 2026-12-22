@@ -32,5 +32,7 @@ monitoring_telegram_chat_id: ''
 monitoring_healthchecks_node_url: ''
 monitoring_healthchecks_server_url: ''
 
-# Alert uid -> {title, summary}, replaces the English texts of vars/main.yml.
-monitoring_alert_texts: {}
+# Page with one heading per alert name, linked from every alert. Empty: no link.
+monitoring_runbook_url: ''
+# Time zone of the times in alerts.
+monitoring_timezone: UTC

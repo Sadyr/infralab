@@ -48,7 +48,8 @@ Versions, retention and the scrape interval: `defaults/main.yml`. Without a usab
 | `monitoring_grafana_admins` | Two `{login, password}`; used only to create the logins |
 | `monitoring_telegram_bot_token`, `monitoring_telegram_chat_id` | Where alerts go |
 | `monitoring_healthchecks_node_url`, `monitoring_healthchecks_server_url` | Ping URLs of Healthchecks.io |
-| `monitoring_alert_texts` | Optional: alert uid -> `{title, summary}` instead of the English texts of `vars/main.yml` |
+| `monitoring_runbook_url` | Optional: page with one heading per alert name; every alert links to its heading |
+| `monitoring_timezone` | Time zone of the times in alerts, default `UTC` |
 
 Behaviour
 ---------
@@ -59,7 +60,7 @@ Behaviour
   127.0.0.1:9177 and takes root away.
 - `infralab-monitoring-collect` runs every five minutes as root and writes the state of the RAID
   controller and of the self-service for the textfile collector. When a source fails, the old file
-  stays, the unit fails and the alert `failed-unit` reports it.
+  stays, the unit fails and the alert `NodeSystemdServiceFailed` reports it.
 - The certificate of Grafana is self-signed and created once.
 - A changed Telegram token or ping URL is applied by the next run. A changed Grafana password is not:
   change it in Grafana, then in the environment of the controller.

@@ -11,10 +11,26 @@ contactPoints:
           bottoken: $TELEGRAM_BOT_TOKEN
           chatid: "$TELEGRAM_CHAT_ID"
           parse_mode: None
+          # Plain text on purpose: a process or unit name with "<" would make Telegram refuse HTML.
           message: |
-            {% raw %}{{ range .Alerts }}{{ if eq .Status "firing" }}🔴{{ else }}🟢 OK:{{ end }} {{ .Annotations.title }}
+            {% raw %}{{ range .Alerts }}{{ if ne .Status "firing" }}🟢 RESOLVED{{ else if eq .Labels.severity "warning" }}🟠 WARNING{{ else }}🔴 {{ or .Labels.severity "error" | toUpper }}{{ end }} | {{ .Labels.alertname }} | {% endraw %}{{ monitoring_node_name }}{% raw %}
+
             {{ .Annotations.summary }}
+            {{ if and .Labels.instance (ne .Labels.instance "{% endraw %}{{ monitoring_node_name }}{% raw %}") }}Host: {{ .Labels.instance }}
+            {{ end }}{{ if .Annotations.Error }}Error: {{ .Annotations.Error }}
+            {{ end }}{{ if eq .Status "firing" }}
+            {{ if .Annotations.description }}{{ .Annotations.description }}
+
+            {{ end }}Started: {{ .StartsAt | tz "{% endraw %}{{ monitoring_timezone }}{% raw %}" | date "2006-01-02 15:04:05 -07:00" }}
+            {{ if .Annotations.dashboard }}Dashboard: {{ .Annotations.dashboard }}
+            {{ end }}{{ if .Annotations.runbook_url }}Runbook: {{ .Annotations.runbook_url }}
+            {{ end }}{{ else }}
+            Started: {{ .StartsAt | tz "{% endraw %}{{ monitoring_timezone }}{% raw %}" | date "2006-01-02 15:04:05 -07:00" }}
+            Resolved: {{ .EndsAt | tz "{% endraw %}{{ monitoring_timezone }}{% raw %}" | date "2006-01-02 15:04:05 -07:00" }}
+            Duration: {{ .EndsAt.Sub .StartsAt }}
+            {{ end }}
             {{ end }}{% endraw %}
+
 
 policies:
   - orgId: 1

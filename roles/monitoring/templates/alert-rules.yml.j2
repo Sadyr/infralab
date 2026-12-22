@@ -7,25 +7,47 @@ groups:
     interval: 60s
     rules:
 {% for rule in __monitoring_alerts %}
-{% set text = monitoring_alert_texts[rule.uid] | default(rule) %}
+{% set expr = rule.expr | replace('__node__', monitoring_node_name) %}
+{% set source = rule.datasource | default('prometheus') %}
       - uid: {{ rule.uid }}
-        title: {{ rule.uid }}
+        title: {{ rule.name }}
         condition: fires
         for: {{ rule.for }}
         noDataState: OK
         execErrState: Error
+        labels:
+          severity: {{ rule.severity }}
         annotations:
-          title: {{ text.title | to_json(ensure_ascii=False) }}
-          summary: {{ text.summary | to_json(ensure_ascii=False) }}
+          summary: {{ rule.summary | to_json }}
+          description: {{ rule.description | to_json }}
+          dashboard: https://{{ monitoring_external_address }}:3000/d/{{ rule.dashboard }}
+{% if monitoring_runbook_url %}
+          runbook_url: {{ monitoring_runbook_url }}#{{ rule.name | lower }}
+{% endif %}
         data:
+{% for name, query in ({'value': expr} | combine(rule.facts | default({}))).items() %}
+          - refId: {{ name }}
+            relativeTimeRange: {from: 600, to: 0}
+            datasourceUid: {{ source }}
+            model:
+              refId: {{ name }}
+              instant: true
+{% if source == 'loki' %}
+              queryType: instant
+{% endif %}
+              expr: {{ query | replace('__node__', monitoring_node_name) | to_json }}
+{% endfor %}
           # The rule fires for every series the expression returns; "* 0 + 1" hides its value.
           - refId: query
             relativeTimeRange: {from: 600, to: 0}
-            datasourceUid: prometheus
+            datasourceUid: {{ source }}
             model:
               refId: query
               instant: true
-              expr: {{ ('(' ~ (rule.expr | replace('__node__', monitoring_node_name)) ~ ') * 0 + 1') | to_json }}
+{% if source == 'loki' %}
+              queryType: instant
+{% endif %}
+              expr: {{ ('(' ~ expr ~ ') * 0 + 1') | to_json }}
           - refId: fires
             datasourceUid: __expr__
             model:

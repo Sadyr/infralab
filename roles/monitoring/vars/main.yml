@@ -1,57 +1,173 @@
 ---
-# __node__ becomes monitoring_node_name. An alert fires for every series its expression returns.
+# Names and texts follow the node-exporter mixin of Prometheus. An alert fires for every series
+# that "expr" returns; __node__ becomes monitoring_node_name. In the texts $values.value is the
+# result of "expr" and $values.<name> that of the query <name> under "facts"; Grafana matches them by
+# labels. "summary" is also shown when the alert is resolved, so it holds no values.
 # The texts use Grafana's own template syntax, hence !unsafe.
 __monitoring_alerts:
   - uid: raid
+    name: HardwareRAIDUnhealthy
+    severity: critical
+    dashboard: infralab
     for: 0s
     expr: infralab_raid_healthy == 0
-    title: !unsafe 'RAID: {{ $labels.kind }} {{ $labels.id }} is {{ $labels.state }}'
-    summary: Look at the controller in iDRAC and replace the failed part.
+    facts:
+      unhealthy: count by (instance) (infralab_raid_healthy == 0)
+      total: count by (instance) (infralab_raid_healthy)
+    summary: !unsafe 'RAID {{ $labels.kind }} {{ $labels.id }} is not in a healthy state'
+    description: !unsafe |-
+      Component: {{ $labels.kind }} {{ $labels.id }}
+      State: {{ $labels.state }}
+      Unhealthy components: {{ $values.unhealthy.Value }} of {{ $values.total.Value }}
+      Source: perccli /c0 show all
+      Impact: redundancy or write-back cache may be lost; another disk failure can destroy the array
   - uid: raid-stale
+    name: HardwareRAIDStateStale
+    severity: warning
+    dashboard: infralab
     for: 0s
     expr: time() - infralab_raid_timestamp_seconds > 1800
-    title: No RAID state for 30 minutes
-    summary: 'Run on the hypervisor: journalctl -u infralab-monitoring-collect'
+    facts:
+      last: infralab_raid_timestamp_seconds
+    summary: RAID state has not been refreshed
+    description: !unsafe |-
+      Last successful read: {{ humanizeTimestamp $values.last.Value }}
+      Age: {{ humanizeDuration $values.value.Value }} (threshold: > 30m, interval: 5m)
+      Unit: infralab-monitoring-collect.service
+      Impact: a disk failure would go unnoticed
   - uid: disk-full
+    name: NodeFilesystemAlmostOutOfSpace
+    severity: critical
+    dashboard: infralab
     for: 5m
     expr: 100 * (1 - node_filesystem_avail_bytes{fstype=~"xfs|ext4"} / node_filesystem_size_bytes{fstype=~"xfs|ext4"}) > 90
-    title: !unsafe '{{ $labels.instance }}: {{ $labels.mountpoint }} is over 90 % full'
-    summary: Free space or extend the volume. VMs on a full pool are paused.
+    facts: &filesystem_facts
+      avail: node_filesystem_avail_bytes{fstype=~"xfs|ext4"}
+      size: node_filesystem_size_bytes{fstype=~"xfs|ext4"}
+      inodes: 100 * node_filesystem_files_free{fstype=~"xfs|ext4"} / node_filesystem_files{fstype=~"xfs|ext4"}
+      growth: -3600 * deriv(node_filesystem_avail_bytes{fstype=~"xfs|ext4"}[1h])
+    summary: !unsafe 'Filesystem {{ $labels.mountpoint }} is almost out of space'
+    description: !unsafe |-
+      Device: {{ $labels.device }} ({{ $labels.fstype }})
+      Used: {{ printf "%.2f" $values.value.Value }}% (threshold: > 90% for 5m)
+      Available: {{ humanize1024 $values.avail.Value }}B of {{ humanize1024 $values.size.Value }}B
+      Free inodes: {{ printf "%.2f" $values.inodes.Value }}%
+      Growth, 1h trend: {{ humanize1024 $values.growth.Value }}B/h
+      Impact: writes fail with ENOSPC; QEMU pauses VMs whose disks are on this filesystem
   - uid: disk-trend
+    name: NodeFilesystemSpaceFillingUp
+    severity: warning
+    dashboard: infralab
     for: 1h
     expr: >-
       100 * (1 - node_filesystem_avail_bytes{fstype=~"xfs|ext4"} / node_filesystem_size_bytes{fstype=~"xfs|ext4"}) > 60
       and predict_linear(node_filesystem_avail_bytes{fstype=~"xfs|ext4"}[6h], 86400) < 0
-    title: !unsafe '{{ $labels.instance }}: {{ $labels.mountpoint }} will be full within a day'
-    summary: Find what is growing before the space runs out.
+    facts:
+      avail: node_filesystem_avail_bytes{fstype=~"xfs|ext4"}
+      size: node_filesystem_size_bytes{fstype=~"xfs|ext4"}
+      growth: -3600 * deriv(node_filesystem_avail_bytes{fstype=~"xfs|ext4"}[6h])
+      left: node_filesystem_avail_bytes{fstype=~"xfs|ext4"} / -deriv(node_filesystem_avail_bytes{fstype=~"xfs|ext4"}[6h])
+    summary: !unsafe 'Filesystem {{ $labels.mountpoint }} is predicted to run out of space within 24h'
+    description: !unsafe |-
+      Device: {{ $labels.device }} ({{ $labels.fstype }})
+      Used: {{ printf "%.2f" $values.value.Value }}% (threshold: > 60% and full within 24h, for 1h)
+      Available: {{ humanize1024 $values.avail.Value }}B of {{ humanize1024 $values.size.Value }}B
+      Growth, 6h trend: {{ humanize1024 $values.growth.Value }}B/h
+      Time to full: {{ humanizeDuration $values.left.Value }}
+      Impact: none yet
   - uid: memory
+    name: NodeMemoryHighUtilization
+    severity: critical
+    dashboard: node-exporter-full
     for: 10m
-    expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.05
-    title: !unsafe '{{ $labels.instance }}: less than 5 % of memory is available'
-    summary: Stop a VM or lower the memory of one before the OOM killer picks it.
+    expr: 100 * node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 5
+    facts:
+      avail: node_memory_MemAvailable_bytes
+      total: node_memory_MemTotal_bytes
+      swap: node_memory_SwapTotal_bytes - node_memory_SwapFree_bytes
+      vms: sum by (instance) (libvirt_domain_memory_stats_rss_bytes)
+    summary: Memory is almost exhausted
+    description: !unsafe |-
+      Available: {{ printf "%.2f" $values.value.Value }}% (threshold: < 5% for 10m)
+      Available bytes: {{ humanize1024 $values.avail.Value }}B of {{ humanize1024 $values.total.Value }}B
+      Swap used: {{ humanize1024 $values.swap.Value }}B
+      Resident memory of all VMs: {{ humanize1024 $values.vms.Value }}B
+      Impact: the kernel OOM killer may terminate a QEMU process, which stops its VM at once
+  # From the kernel log: node_vmstat_oom_kill does not tell which process. unit="" keeps out lines
+  # that a user writes with logger(1).
   - uid: oom
+    name: NodeOOMKill
+    severity: critical
+    dashboard: node-exporter-full
+    datasource: loki
     for: 0s
-    expr: increase(node_vmstat_oom_kill[10m]) > 0
-    title: !unsafe '{{ $labels.instance }}: the OOM killer ended a process'
-    summary: 'See which one: journalctl -k | grep -i oom'
+    expr: >-
+      sum by (instance, process, pid, uid, rss, scope) (count_over_time({job="journal", host="__node__", unit=""}
+      |= "Killed process"
+      | regexp `(?P<scope>Memory cgroup out of memory|Out of memory).*: Killed process (?P<pid>[0-9]+) \((?P<process>.+)\) total-vm:.*
+      anon-rss:(?P<rss>[0-9]+)kB.* UID:(?P<uid>[0-9]+)`
+      | pid != "" | label_format instance=host [10m])) > 0
+    summary: !unsafe 'Kernel OOM killer terminated {{ $labels.process }} (PID {{ $labels.pid }})'
+    description: !unsafe |-
+      Process: {{ $labels.process }}, PID {{ $labels.pid }}, UID {{ $labels.uid }}
+      Anonymous RSS at kill: {{ $labels.rss }} kB
+      Scope: {{ if eq $labels.scope "Out of memory" }}global, the host ran out of memory{{ else }}memory cgroup limit, not the whole host{{ end }}
+      Impact: the process is gone; if it is qemu-kvm, its VM has stopped without a shutdown
   - uid: failed-unit
+    name: NodeSystemdServiceFailed
+    severity: warning
+    dashboard: infralab
     for: 10m
     expr: node_systemd_unit_state{state="failed",name!="dnf-makecache.service"} == 1
-    title: !unsafe '{{ $labels.instance }}: {{ $labels.name }} failed'
-    summary: !unsafe 'Run on the hypervisor: systemctl status {{ $labels.name }}'
+    facts:
+      total: count by (instance) (node_systemd_unit_state{state="failed"} == 1)
+    summary: !unsafe 'systemd unit {{ $labels.name }} is in failed state'
+    description: !unsafe |-
+      Unit: {{ $labels.name }}
+      State: failed (threshold: for 10m)
+      Failed units on the host: {{ $values.total.Value }}
+      Logs, Loki: {job="journal", host="{{ $labels.instance }}", unit="{{ $labels.name }}"}
   - uid: backup-old
+    name: SelfServiceBackupStale
+    severity: warning
+    dashboard: infralab
     for: 0s
     expr: time() - infralab_selfservice_last_backup_timestamp_seconds > 180000
-    title: No self-service backup for 50 hours
-    summary: 'Run on the hypervisor: systemctl status infralab-selfservice-backup.timer'
+    facts:
+      last: infralab_selfservice_last_backup_timestamp_seconds
+    summary: Self-service has no recent complete backup
+    description: !unsafe |-
+      Last complete backup: {{ if eq $values.last.Value 0.0 }}none{{ else }}{{ humanizeTimestamp $values.last.Value }}{{ end }}
+      Age: {{ if eq $values.last.Value 0.0 }}n/a{{ else }}{{ humanizeDuration $values.value.Value }}{{ end }} (threshold: > 50h)
+      Unit: infralab-selfservice-backup.timer
+      Impact: a restore would lose every change of the registry since that backup
   - uid: libvirt-down
+    name: LibvirtDown
+    severity: critical
+    dashboard: libvirt
     for: 5m
     expr: libvirt_up == 0 or up{job="libvirt"} == 0
-    title: !unsafe '{{ $labels.instance }}: libvirt does not answer'
-    summary: 'Run on the hypervisor: systemctl status virtqemud prometheus-libvirt-exporter'
+    facts:
+      exporter: up{job="libvirt"}
+      api: libvirt_up
+      vms: max_over_time(count by (instance) (libvirt_domain_info_state == 1)[30m:1m])
+    summary: libvirt does not answer
+    description: !unsafe |-
+      libvirt API: {{ if eq $values.api.Value 1.0 }}up{{ else }}down{{ end }} (threshold: down for 5m)
+      prometheus-libvirt-exporter: {{ if eq $values.exporter.Value 1.0 }}up{{ else }}down{{ end }}
+      Running VMs, maximum of the last 30m: {{ $values.vms.Value }}
+      Impact: VMs keep running but cannot be managed; self-service requests fail
   # Two minutes without data plus three of waiting: a restart of either side stays silent.
   - uid: no-data
+    name: NodeMetricsAbsent
+    severity: critical
+    dashboard: node-exporter-full
     for: 3m
     expr: absent_over_time(node_time_seconds{instance="__node__"}[2m])
-    title: No data from the hypervisor for 5 minutes
-    summary: Check that it is up, then alloy.service on it.
+    facts:
+      last: max(max_over_time(timestamp(node_time_seconds{instance="__node__"})[6h:1m]))
+    summary: No metrics are received from the hypervisor
+    description: !unsafe |-
+      Last sample: {{ if eq $values.last.Value 0.0 }}more than 6h ago{{ else }}{{ humanizeTimestamp $values.last.Value }}{{ end }} (threshold: 5m without data)
+      Path: alloy.service on the hypervisor -> Prometheus remote write, port 9090
+      Impact: every other alert of this host is blind until data returns
