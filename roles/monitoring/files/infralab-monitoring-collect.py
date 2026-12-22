@@ -15,7 +15,8 @@ from calendar import timegm
 from pathlib import Path
 from typing import NamedTuple, NoReturn
 
-# `perccli /c0 show all J nolog`; the keys are those of perccli 007.0318.
+# `perccli /c0 show all J`; the keys are those of perccli 007.0318. `J` stays last: that version
+# prints no JSON when `nolog` follows it.
 CONTROLLERS = "Controllers"
 COMMAND_STATUS = "Command Status"
 COMMAND_RESULT = "Status"
@@ -329,7 +330,7 @@ def _collect(argv: list[str] | None, timeout: float) -> None:
     backup = last_backup(backups)
     raid = None
     if perccli is not None:
-        raid = parse_raid(_run([perccli, "/c0", "show", "all", "J", "nolog"], timeout))
+        raid = parse_raid(_run([perccli, "/c0", "show", "all", "J"], timeout))
     _write(output, render(status, backup, raid, int(time.time())))
 
 
