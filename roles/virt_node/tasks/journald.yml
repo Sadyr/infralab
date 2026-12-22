@@ -7,6 +7,15 @@
     group: root
     mode: '0755'
 
+# journald would create it with the group root, and its files stay closed to the group systemd-journal.
+- name: Create the directory of the persistent journal
+  ansible.builtin.file:
+    path: /var/log/journal
+    state: directory
+    owner: root
+    group: systemd-journal
+    mode: '2755'
+
 - name: Keep the journal across reboots
   ansible.builtin.copy:
     dest: /etc/systemd/journald.conf.d/60-infralab-persistent.conf
