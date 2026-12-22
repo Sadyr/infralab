@@ -7,6 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Role `vms`: `vms_ssh_pwauth` (default `true`); a `vms_users` entry without `password_in_hash` gets a
+  locked password, and `sudo` rules with a space after `NOPASSWD:` no longer break the user data.
 - Role `init`: with `init_hardening_disable_user_namespaces` the units in `init_hardening_userns_units`
   (`irqbalance`, `rdisc`, `chrony-wait`) get a `PrivateUsers=no` drop-in before the sysctl and are started again.
   With the switch or `init_hardening` off the drop-ins are removed.

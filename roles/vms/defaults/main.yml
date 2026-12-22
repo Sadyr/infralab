@@ -1,2 +1,4 @@
 ---
 vms_libvirt_uri: qemu:///system
+# SSH login with a password inside the created guests; false leaves keys only.
+vms_ssh_pwauth: true
