@@ -131,7 +131,7 @@
      },
      "disableTextWrap": false,
      "editorMode": "builder",
-     "expr": "sum by (domain) (irate(libvirt_domain_info_cpu_time_seconds_total{instance=~\"$node\"}[5m]))",
+     "expr": "sum by (domain) (irate(libvirt_domain_info_cpu_time_seconds_total{instance=\"$node\",domain=~\"$domain\"}[5m]))",
      "format": "time_series",
      "fullMetaSearch": false,
      "includeNullMetadata": true,
@@ -191,7 +191,7 @@
      "values": false
     },
     "showPercentChange": false,
-    "textMode": "auto",
+    "textMode": "value_and_name",
     "wideLayout": true
    },
    "pluginVersion": "12.1.1",
@@ -202,7 +202,7 @@
       "uid": "prometheus"
      },
      "editorMode": "code",
-     "expr": "libvirt_domain_info_virtual_cpus{instance=\"$node\"}",
+     "expr": "libvirt_domain_info_virtual_cpus{instance=\"$node\",domain=~\"$domain\"}",
      "interval": "",
      "legendFormat": "{{domain}}",
      "range": false,
@@ -305,7 +305,7 @@
      "values": false
     },
     "showPercentChange": false,
-    "textMode": "auto",
+    "textMode": "value_and_name",
     "wideLayout": true
    },
    "pluginVersion": "12.1.1",
@@ -318,7 +318,7 @@
      "disableTextWrap": false,
      "editorMode": "builder",
      "exemplar": false,
-     "expr": "libvirt_domain_info_state{instance=\"$node\"}",
+     "expr": "libvirt_domain_info_state{instance=\"$node\",domain=~\"$domain\"}",
      "format": "time_series",
      "fullMetaSearch": false,
      "includeNullMetadata": true,
@@ -437,7 +437,7 @@
      },
      "disableTextWrap": false,
      "editorMode": "builder",
-     "expr": "sum by (domain) (libvirt_domain_memory_stats_rss_bytes{instance=\"$node\"})",
+     "expr": "sum by (domain) (libvirt_domain_memory_stats_rss_bytes{instance=\"$node\",domain=~\"$domain\"})",
      "fullMetaSearch": false,
      "includeNullMetadata": true,
      "instant": false,
@@ -453,7 +453,7 @@
      },
      "disableTextWrap": false,
      "editorMode": "builder",
-     "expr": "sum by (domain) (libvirt_domain_info_maximum_memory_bytes{instance=\"$node\"})",
+     "expr": "sum by (domain) (libvirt_domain_info_maximum_memory_bytes{instance=\"$node\",domain=~\"$domain\"})",
      "fullMetaSearch": false,
      "hide": false,
      "includeNullMetadata": true,
@@ -565,7 +565,7 @@
      },
      "disableTextWrap": false,
      "editorMode": "builder",
-     "expr": "libvirt_domain_memory_stats_rss_bytes{instance=\"$node\"} / libvirt_domain_info_maximum_memory_bytes{instance=\"$node\"}",
+     "expr": "libvirt_domain_memory_stats_rss_bytes{instance=\"$node\",domain=~\"$domain\"} / libvirt_domain_info_maximum_memory_bytes{instance=\"$node\",domain=~\"$domain\"}",
      "fullMetaSearch": false,
      "includeNullMetadata": true,
      "instant": false,
@@ -688,7 +688,7 @@
      },
      "disableTextWrap": false,
      "editorMode": "builder",
-     "expr": "sum by (domain) (irate(libvirt_domain_block_stats_read_bytes_total{instance=\"$node\"}[5m]))",
+     "expr": "sum by (domain) (irate(libvirt_domain_block_stats_read_bytes_total{instance=\"$node\",domain=~\"$domain\"}[5m]))",
      "format": "time_series",
      "fullMetaSearch": false,
      "includeNullMetadata": true,
@@ -706,7 +706,7 @@
      },
      "disableTextWrap": false,
      "editorMode": "builder",
-     "expr": "sum by (domain) (irate(libvirt_domain_block_stats_write_bytes_total{instance=\"$node\"}[5m]))",
+     "expr": "sum by (domain) (irate(libvirt_domain_block_stats_write_bytes_total{instance=\"$node\",domain=~\"$domain\"}[5m]))",
      "format": "time_series",
      "fullMetaSearch": false,
      "includeNullMetadata": true,
@@ -816,7 +816,7 @@
      },
      "disableTextWrap": false,
      "editorMode": "builder",
-     "expr": "sum by (domain) (irate(libvirt_domain_block_stats_read_requests_total{instance=\"$node\"}[5m]))",
+     "expr": "sum by (domain) (irate(libvirt_domain_block_stats_read_requests_total{instance=\"$node\",domain=~\"$domain\"}[5m]))",
      "format": "time_series",
      "fullMetaSearch": false,
      "includeNullMetadata": true,
@@ -833,7 +833,7 @@
       "uid": "prometheus"
      },
      "editorMode": "code",
-     "expr": "sum by (domain) (irate(libvirt_domain_block_stats_write_requests_total{instance=\"$node\"}[5m]))",
+     "expr": "sum by (domain) (irate(libvirt_domain_block_stats_write_requests_total{instance=\"$node\",domain=~\"$domain\"}[5m]))",
      "format": "time_series",
      "instant": false,
      "interval": "",
@@ -954,7 +954,7 @@
      },
      "disableTextWrap": false,
      "editorMode": "builder",
-     "expr": "sum by (domain) (irate(libvirt_domain_interface_stats_receive_bytes_total{instance=\"$node\"}[5m]))",
+     "expr": "sum by (domain) (irate(libvirt_domain_interface_stats_receive_bytes_total{instance=\"$node\",domain=~\"$domain\"}[5m]))",
      "format": "time_series",
      "fullMetaSearch": false,
      "includeNullMetadata": true,
@@ -972,7 +972,7 @@
      },
      "disableTextWrap": false,
      "editorMode": "builder",
-     "expr": "sum by (domain) (irate(libvirt_domain_interface_stats_transmit_bytes_total{instance=\"$node\"}[5m]))",
+     "expr": "sum by (domain) (irate(libvirt_domain_interface_stats_transmit_bytes_total{instance=\"$node\",domain=~\"$domain\"}[5m]))",
      "fullMetaSearch": false,
      "includeNullMetadata": true,
      "interval": "",
@@ -1082,7 +1082,7 @@
      },
      "disableTextWrap": false,
      "editorMode": "builder",
-     "expr": "sum by (domain) (irate(libvirt_domain_interface_stats_receive_packets_total{instance=\"$node\"}[5m]))",
+     "expr": "sum by (domain) (irate(libvirt_domain_interface_stats_receive_packets_total{instance=\"$node\",domain=~\"$domain\"}[5m]))",
      "format": "time_series",
      "fullMetaSearch": false,
      "includeNullMetadata": true,
@@ -1100,7 +1100,7 @@
      },
      "disableTextWrap": false,
      "editorMode": "builder",
-     "expr": "sum by (domain) (irate(libvirt_domain_interface_stats_transmit_packets_total{instance=\"$node\"}[5m]))",
+     "expr": "sum by (domain) (irate(libvirt_domain_interface_stats_transmit_packets_total{instance=\"$node\",domain=~\"$domain\"}[5m]))",
      "fullMetaSearch": false,
      "includeNullMetadata": true,
      "interval": "",
@@ -1210,7 +1210,7 @@
      },
      "disableTextWrap": false,
      "editorMode": "code",
-     "expr": "sum by (domain) (irate(libvirt_domain_interface_stats_receive_drops_total{instance=\"$node\"}[5m]))",
+     "expr": "sum by (domain) (irate(libvirt_domain_interface_stats_receive_drops_total{instance=\"$node\",domain=~\"$domain\"}[5m]))",
      "format": "time_series",
      "fullMetaSearch": false,
      "includeNullMetadata": true,
@@ -1227,7 +1227,7 @@
       "uid": "prometheus"
      },
      "editorMode": "code",
-     "expr": "sum by (domain) (irate(libvirt_domain_interface_stats_transmit_drops_total{instance=\"$node\"} [5m]))",
+     "expr": "sum by (domain) (irate(libvirt_domain_interface_stats_transmit_drops_total{instance=\"$node\",domain=~\"$domain\"} [5m]))",
      "interval": "",
      "legendFormat": "{{domain}} transmit drops",
      "range": true,
@@ -1239,7 +1239,7 @@
       "uid": "prometheus"
      },
      "editorMode": "code",
-     "expr": "sum by (domain) (irate(libvirt_domain_interface_stats_receive_errors_total{instance=\"$node\"} [5m]))",
+     "expr": "sum by (domain) (irate(libvirt_domain_interface_stats_receive_errors_total{instance=\"$node\",domain=~\"$domain\"} [5m]))",
      "format": "time_series",
      "instant": false,
      "interval": "",
@@ -1253,7 +1253,7 @@
       "uid": "prometheus"
      },
      "editorMode": "code",
-     "expr": "sum by (domain) (irate(libvirt_domain_interface_stats_transmit_errors_total{instance=\"$node\"} [5m]))",
+     "expr": "sum by (domain) (irate(libvirt_domain_interface_stats_transmit_errors_total{instance=\"$node\",domain=~\"$domain\"} [5m]))",
      "interval": "",
      "legendFormat": "{{domain}} transmit errors",
      "range": true,
@@ -1291,6 +1291,35 @@
     "regex": "",
     "sort": 1,
     "type": "query"
+   },
+   {
+    "current": {
+     "text": [
+      "All"
+     ],
+     "value": [
+      "$__all"
+     ]
+    },
+    "datasource": {
+     "type": "prometheus",
+     "uid": "prometheus"
+    },
+    "definition": "label_values(libvirt_domain_info_state{instance=\"$node\"},domain)",
+    "includeAll": true,
+    "label": "VM",
+    "name": "domain",
+    "options": [],
+    "query": {
+     "query": "label_values(libvirt_domain_info_state{instance=\"$node\"},domain)",
+     "refId": "PrometheusVariableQueryEditor-VariableQuery"
+    },
+    "refresh": 2,
+    "regex": "",
+    "sort": 1,
+    "type": "query",
+    "multi": true,
+    "allValue": ".*"
    }
   ]
  },
