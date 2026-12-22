@@ -22,9 +22,15 @@ Requirements
 Dashboards
 ----------
 
-`files/dashboards/node-exporter-full.json` is 1860 of grafana.com and `libvirt.json` is revision 5 of
-19639, the last one in the old schema. Its panel "Domain Status" reads `libvirt_domain_info_state`:
-the exporter has no `libvirt_domain_state_code`. Repeat that edit when the file is replaced.
+Two files come from grafana.com. Repeat these edits when a file is replaced:
+
+- `node-exporter-full.json`, 1860: the list of hosts is sorted in descending order, so the
+  hypervisor opens first and not the monitoring VM.
+- `libvirt.json`, revision 5 of 19639, the last one in the old schema: no variable "Job Name" (it
+  listed the jobs of the node exporter only), one line per VM instead of a sum over all of them, and
+  "Domain Status" reads `libvirt_domain_info_state` (the exporter has no `libvirt_domain_state_code`);
+  memory is the host memory a VM holds (`rss`), because the original divided the given memory by itself.
+
 `hypervisor.json` is our own.
 
 Role Variables

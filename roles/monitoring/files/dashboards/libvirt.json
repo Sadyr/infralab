@@ -131,19 +131,19 @@
      },
      "disableTextWrap": false,
      "editorMode": "builder",
-     "expr": "sum(irate(libvirt_domain_info_cpu_time_seconds_total{instance=~\"$node\"}[5m]))",
+     "expr": "sum by (domain) (irate(libvirt_domain_info_cpu_time_seconds_total{instance=~\"$node\"}[5m]))",
      "format": "time_series",
      "fullMetaSearch": false,
      "includeNullMetadata": true,
      "instant": false,
      "interval": "",
      "intervalFactor": 1,
-     "legendFormat": "CPU Time seconds",
+     "legendFormat": "{{domain}}",
      "refId": "A",
      "useBackend": false
     }
    ],
-   "title": "CPU Time seconds",
+   "title": "CPU cores used",
    "type": "timeseries"
   },
   {
@@ -172,7 +172,7 @@
    },
    "gridPos": {
     "h": 4,
-    "w": 3,
+    "w": 16,
     "x": 8,
     "y": 1
    },
@@ -205,8 +205,9 @@
      "expr": "libvirt_domain_info_virtual_cpus{instance=\"$node\"}",
      "interval": "",
      "legendFormat": "{{domain}}",
-     "range": true,
-     "refId": "A"
+     "range": false,
+     "refId": "A",
+     "instant": true
     }
    ],
    "title": "vCPU Allocation",
@@ -285,7 +286,7 @@
    },
    "gridPos": {
     "h": 4,
-    "w": 3,
+    "w": 16,
     "x": 8,
     "y": 5
    },
@@ -321,9 +322,9 @@
      "format": "time_series",
      "fullMetaSearch": false,
      "includeNullMetadata": true,
-     "instant": false,
+     "instant": true,
      "legendFormat": "{{domain}}",
-     "range": true,
+     "range": false,
      "refId": "A",
      "useBackend": false
     }
@@ -436,11 +437,11 @@
      },
      "disableTextWrap": false,
      "editorMode": "builder",
-     "expr": "sum(libvirt_domain_info_memory_usage_bytes{instance=\"$node\"})",
+     "expr": "sum by (domain) (libvirt_domain_memory_stats_rss_bytes{instance=\"$node\"})",
      "fullMetaSearch": false,
      "includeNullMetadata": true,
      "instant": false,
-     "legendFormat": "Memory Usage",
+     "legendFormat": "{{domain}} held",
      "range": true,
      "refId": "A",
      "useBackend": false
@@ -452,18 +453,18 @@
      },
      "disableTextWrap": false,
      "editorMode": "builder",
-     "expr": "sum(libvirt_domain_info_maximum_memory_bytes{instance=\"$node\"})",
+     "expr": "sum by (domain) (libvirt_domain_info_maximum_memory_bytes{instance=\"$node\"})",
      "fullMetaSearch": false,
      "hide": false,
      "includeNullMetadata": true,
      "instant": false,
-     "legendFormat": "Maxumum Allocated Usage",
+     "legendFormat": "{{domain}} given",
      "range": true,
      "refId": "B",
      "useBackend": false
     }
    ],
-   "title": "Memory Usage",
+   "title": "Host memory held by the VM",
    "transformations": [
     {
      "id": "filterFieldsByName",
@@ -564,7 +565,7 @@
      },
      "disableTextWrap": false,
      "editorMode": "builder",
-     "expr": "libvirt_domain_info_memory_usage_bytes{instance=\"$node\"} / libvirt_domain_info_maximum_memory_bytes{instance=\"$node\"}",
+     "expr": "libvirt_domain_memory_stats_rss_bytes{instance=\"$node\"} / libvirt_domain_info_maximum_memory_bytes{instance=\"$node\"}",
      "fullMetaSearch": false,
      "includeNullMetadata": true,
      "instant": false,
@@ -574,8 +575,9 @@
      "useBackend": false
     }
    ],
-   "title": "Percentage memory used",
-   "type": "timeseries"
+   "title": "Share of the given memory held on the host",
+   "type": "timeseries",
+   "description": "What a guest has touched stays held until the VM stops. How much the guest itself uses is not visible from outside."
   },
   {
    "collapsed": false,
@@ -686,14 +688,14 @@
      },
      "disableTextWrap": false,
      "editorMode": "builder",
-     "expr": "sum(irate(libvirt_domain_block_stats_read_bytes_total{instance=\"$node\"}[5m]))",
+     "expr": "sum by (domain) (irate(libvirt_domain_block_stats_read_bytes_total{instance=\"$node\"}[5m]))",
      "format": "time_series",
      "fullMetaSearch": false,
      "includeNullMetadata": true,
      "instant": false,
      "interval": "",
      "intervalFactor": 1,
-     "legendFormat": "Read",
+     "legendFormat": "{{domain}} read",
      "refId": "A",
      "useBackend": false
     },
@@ -704,14 +706,14 @@
      },
      "disableTextWrap": false,
      "editorMode": "builder",
-     "expr": "sum(irate(libvirt_domain_block_stats_write_bytes_total{instance=\"$node\"}[5m]))",
+     "expr": "sum by (domain) (irate(libvirt_domain_block_stats_write_bytes_total{instance=\"$node\"}[5m]))",
      "format": "time_series",
      "fullMetaSearch": false,
      "includeNullMetadata": true,
      "instant": false,
      "interval": "",
      "intervalFactor": 1,
-     "legendFormat": "Write ",
+     "legendFormat": "{{domain}} write",
      "refId": "B",
      "useBackend": false
     }
@@ -814,14 +816,14 @@
      },
      "disableTextWrap": false,
      "editorMode": "builder",
-     "expr": "sum(irate(libvirt_domain_block_stats_read_requests_total{instance=\"$node\"}[5m]))",
+     "expr": "sum by (domain) (irate(libvirt_domain_block_stats_read_requests_total{instance=\"$node\"}[5m]))",
      "format": "time_series",
      "fullMetaSearch": false,
      "includeNullMetadata": true,
      "instant": false,
      "interval": "",
      "intervalFactor": 1,
-     "legendFormat": "Read Requests",
+     "legendFormat": "{{domain}} read",
      "refId": "A",
      "useBackend": false
     },
@@ -831,12 +833,12 @@
       "uid": "prometheus"
      },
      "editorMode": "code",
-     "expr": "sum(irate(libvirt_domain_block_stats_write_requests_total{instance=\"$node\"}[5m]))",
+     "expr": "sum by (domain) (irate(libvirt_domain_block_stats_write_requests_total{instance=\"$node\"}[5m]))",
      "format": "time_series",
      "instant": false,
      "interval": "",
      "intervalFactor": 1,
-     "legendFormat": "Write  Requests",
+     "legendFormat": "{{domain}} write",
      "refId": "B"
     }
    ],
@@ -952,14 +954,14 @@
      },
      "disableTextWrap": false,
      "editorMode": "builder",
-     "expr": "sum(irate(libvirt_domain_interface_stats_receive_bytes_total{instance=\"$node\"}[5m]))",
+     "expr": "sum by (domain) (irate(libvirt_domain_interface_stats_receive_bytes_total{instance=\"$node\"}[5m]))",
      "format": "time_series",
      "fullMetaSearch": false,
      "includeNullMetadata": true,
      "instant": false,
      "interval": "",
      "intervalFactor": 1,
-     "legendFormat": "RX ",
+     "legendFormat": "{{domain}} receive",
      "refId": "A",
      "useBackend": false
     },
@@ -970,11 +972,11 @@
      },
      "disableTextWrap": false,
      "editorMode": "builder",
-     "expr": "sum(irate(libvirt_domain_interface_stats_transmit_bytes_total{instance=\"$node\"}[5m]))",
+     "expr": "sum by (domain) (irate(libvirt_domain_interface_stats_transmit_bytes_total{instance=\"$node\"}[5m]))",
      "fullMetaSearch": false,
      "includeNullMetadata": true,
      "interval": "",
-     "legendFormat": "TX",
+     "legendFormat": "{{domain}} transmit",
      "range": true,
      "refId": "B",
      "useBackend": false
@@ -1080,14 +1082,14 @@
      },
      "disableTextWrap": false,
      "editorMode": "builder",
-     "expr": "sum(irate(libvirt_domain_interface_stats_receive_packets_total{instance=\"$node\"}[5m]))",
+     "expr": "sum by (domain) (irate(libvirt_domain_interface_stats_receive_packets_total{instance=\"$node\"}[5m]))",
      "format": "time_series",
      "fullMetaSearch": false,
      "includeNullMetadata": true,
      "instant": false,
      "interval": "",
      "intervalFactor": 1,
-     "legendFormat": "RX Packets",
+     "legendFormat": "{{domain}} receive",
      "refId": "A",
      "useBackend": false
     },
@@ -1098,11 +1100,11 @@
      },
      "disableTextWrap": false,
      "editorMode": "builder",
-     "expr": "sum(irate(libvirt_domain_interface_stats_transmit_packets_total{instance=\"$node\"}[5m]))",
+     "expr": "sum by (domain) (irate(libvirt_domain_interface_stats_transmit_packets_total{instance=\"$node\"}[5m]))",
      "fullMetaSearch": false,
      "includeNullMetadata": true,
      "interval": "",
-     "legendFormat": "TX Packets",
+     "legendFormat": "{{domain}} transmit",
      "range": true,
      "refId": "B",
      "useBackend": false
@@ -1208,14 +1210,14 @@
      },
      "disableTextWrap": false,
      "editorMode": "code",
-     "expr": "sum(irate(libvirt_domain_interface_stats_receive_drops_total{instance=\"$node\"}[5m]))",
+     "expr": "sum by (domain) (irate(libvirt_domain_interface_stats_receive_drops_total{instance=\"$node\"}[5m]))",
      "format": "time_series",
      "fullMetaSearch": false,
      "includeNullMetadata": true,
      "instant": false,
      "interval": "",
      "intervalFactor": 1,
-     "legendFormat": "RX Drop",
+     "legendFormat": "{{domain}} receive drops",
      "refId": "A",
      "useBackend": false
     },
@@ -1225,9 +1227,9 @@
       "uid": "prometheus"
      },
      "editorMode": "code",
-     "expr": "sum(irate(libvirt_domain_interface_stats_transmit_drops_total{instance=\"$node\"} [5m]))",
+     "expr": "sum by (domain) (irate(libvirt_domain_interface_stats_transmit_drops_total{instance=\"$node\"} [5m]))",
      "interval": "",
-     "legendFormat": "TX Drop",
+     "legendFormat": "{{domain}} transmit drops",
      "range": true,
      "refId": "C"
     },
@@ -1237,12 +1239,12 @@
       "uid": "prometheus"
      },
      "editorMode": "code",
-     "expr": "sum(irate(libvirt_domain_interface_stats_receive_errors_total{instance=\"$node\"} [5m]))",
+     "expr": "sum by (domain) (irate(libvirt_domain_interface_stats_receive_errors_total{instance=\"$node\"} [5m]))",
      "format": "time_series",
      "instant": false,
      "interval": "",
      "intervalFactor": 1,
-     "legendFormat": "RX Error",
+     "legendFormat": "{{domain}} receive errors",
      "refId": "D"
     },
     {
@@ -1251,9 +1253,9 @@
       "uid": "prometheus"
      },
      "editorMode": "code",
-     "expr": "sum(irate(libvirt_domain_interface_stats_transmit_errors_total{instance=\"$node\"} [5m]))",
+     "expr": "sum by (domain) (irate(libvirt_domain_interface_stats_transmit_errors_total{instance=\"$node\"} [5m]))",
      "interval": "",
-     "legendFormat": "TX Error",
+     "legendFormat": "{{domain}} transmit errors",
      "range": true,
      "refId": "B"
     }
@@ -1271,44 +1273,18 @@
  "templating": {
   "list": [
    {
-    "current": {
-     "text": "nas",
-     "value": "nas"
-    },
+    "current": {},
     "datasource": {
      "type": "prometheus",
      "uid": "prometheus"
     },
-    "definition": "label_values(node_uname_info,job)",
-    "includeAll": false,
-    "label": "Job Name",
-    "name": "job",
-    "options": [],
-    "query": {
-     "query": "label_values(node_uname_info,job)",
-     "refId": "PrometheusVariableQueryEditor-VariableQuery"
-    },
-    "refresh": 1,
-    "regex": "",
-    "sort": 1,
-    "type": "query"
-   },
-   {
-    "current": {
-     "text": "titanium.crazyology.net:9177",
-     "value": "titanium.crazyology.net:9177"
-    },
-    "datasource": {
-     "type": "prometheus",
-     "uid": "prometheus"
-    },
-    "definition": "label_values(libvirt_up{job=\"$job\"},instance)",
+    "definition": "label_values(libvirt_up,instance)",
     "includeAll": false,
     "label": "Libvirt Host",
     "name": "node",
     "options": [],
     "query": {
-     "query": "label_values(libvirt_up{job=\"$job\"},instance)",
+     "query": "label_values(libvirt_up,instance)",
      "refId": "PrometheusVariableQueryEditor-VariableQuery"
     },
     "refresh": 1,

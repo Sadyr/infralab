@@ -61,7 +61,16 @@
        }
       }
      ],
-     "noValue": "no RAID data"
+     "noValue": "no RAID data",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "orange",
+        "value": null
+       }
+      ]
+     }
     },
     "overrides": []
    },
@@ -120,7 +129,16 @@
         }
        }
       }
-     ]
+     ],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "orange",
+        "value": null
+       }
+      ]
+     }
     },
     "overrides": []
    },
