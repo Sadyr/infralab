@@ -7,8 +7,11 @@ After=network-online.target
 [Service]
 Type=oneshot
 DynamicUser=yes
+{% if __monitoring_ping_requires %}
+# Loki answers 503 for 15 seconds after the first question that follows its start.
+{% endif %}
 {% for url in __monitoring_ping_requires %}
-ExecStartPre=/usr/bin/curl --silent --show-error --fail --insecure --max-time 10 --output /dev/null {{ url }}
+ExecStartPre=/usr/bin/curl --silent --show-error --fail --insecure --retry 3 --retry-delay 10 --max-time 10 --output /dev/null {{ url }}
 {% endfor %}
 # A failed ping is reported by Healthchecks.io itself; a failed unit would add nothing.
 ExecStart=-/usr/bin/curl --config ${CREDENTIALS_DIRECTORY}/ping.curl

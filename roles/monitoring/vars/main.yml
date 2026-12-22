@@ -49,8 +49,9 @@ __monitoring_alerts:
     expr: libvirt_up == 0 or up{job="libvirt"} == 0
     title: !unsafe '{{ $labels.instance }}: libvirt does not answer'
     summary: 'Run on the hypervisor: systemctl status virtqemud prometheus-libvirt-exporter'
+  # Two minutes without data plus three of waiting: a restart of either side stays silent.
   - uid: no-data
-    for: 0s
-    expr: absent_over_time(node_time_seconds{instance="__node__"}[5m])
+    for: 3m
+    expr: absent_over_time(node_time_seconds{instance="__node__"}[2m])
     title: No data from the hypervisor for 5 minutes
     summary: Check that it is up, then alloy.service on it.
