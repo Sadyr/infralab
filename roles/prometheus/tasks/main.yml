@@ -1,0 +1,47 @@
+---
+- name: Install EPEL
+  ansible.builtin.dnf:
+    name: epel-release
+    state: present
+
+- name: Install Prometheus
+  ansible.builtin.dnf:
+    name: prometheus
+    state: present
+
+- name: Create the directory for the jobs of other roles
+  ansible.builtin.file:
+    path: /etc/prometheus/scrape.d
+    state: directory
+    owner: root
+    group: prometheus
+    mode: '0750'
+
+- name: Configure Prometheus
+  ansible.builtin.template:
+    src: prometheus.yml.j2
+    dest: /etc/prometheus/prometheus.yml
+    owner: root
+    group: prometheus
+    mode: '0640'
+    validate: /usr/bin/promtool check config %s
+  notify: Restart Prometheus
+
+- name: Set the Prometheus arguments
+  ansible.builtin.template:
+    src: prometheus.default.j2
+    dest: /etc/default/prometheus
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart Prometheus
+
+- name: Apply the configuration
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable Prometheus
+  ansible.builtin.systemd_service:
+    name: prometheus
+    state: started
+    enabled: true
+    daemon_reload: true

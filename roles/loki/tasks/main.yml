@@ -1,0 +1,41 @@
+---
+- name: Configure the package repository
+  ansible.builtin.include_role:
+    name: sadyr0012.infralab.grafana
+    tasks_from: repository.yml
+
+- name: Install Loki
+  ansible.builtin.dnf:
+    name: "loki-{{ loki_version }}"
+    enablerepo: grafana
+    state: present
+    allow_downgrade: true
+  notify: Restart Loki
+
+- name: Create the Loki data directory
+  ansible.builtin.file:
+    path: /var/lib/loki
+    state: directory
+    owner: loki
+    group: loki
+    mode: '0750'
+
+- name: Configure Loki
+  ansible.builtin.template:
+    src: loki.yml.j2
+    dest: /etc/loki/config.yml
+    owner: root
+    group: loki
+    mode: '0640'
+    validate: /usr/bin/loki -verify-config -config.file=%s
+  notify: Restart Loki
+
+- name: Apply the configuration
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable Loki
+  ansible.builtin.systemd_service:
+    name: loki
+    state: started
+    enabled: true
+    daemon_reload: true

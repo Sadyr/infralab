@@ -1,0 +1,14 @@
+---
+- name: Configure the Grafana package repository, disabled
+  ansible.builtin.yum_repository:
+    name: grafana
+    description: Grafana packages, installed only by Ansible
+    baseurl: https://rpm.grafana.com
+    gpgkey: https://rpm.grafana.com/gpg.key
+    gpgcheck: true
+    repo_gpgcheck: true
+    enabled: false
+    sslverify: true
+    owner: root
+    group: root
+    mode: '0644'

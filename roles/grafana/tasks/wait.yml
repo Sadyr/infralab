@@ -1,0 +1,10 @@
+---
+# A provisioning file that Grafana refuses stops it, so this also checks what other roles add.
+- name: Wait for Grafana
+  ansible.builtin.uri:
+    url: https://127.0.0.1:3000/api/health
+    ca_path: /etc/grafana/tls/grafana.crt
+  register: grafana_health
+  until: grafana_health.status == 200
+  retries: 30
+  delay: 4

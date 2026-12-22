@@ -1,0 +1,4 @@
+---
+# Not packaged by Rocky Linux or EPEL.
+libvirt_exporter_url: https://github.com/inovex/prometheus-libvirt-exporter/releases/download/v2.7.0/prometheus-libvirt-exporter-2.7.0.amd64.rpm
+libvirt_exporter_sha256: 5a696f10806d782b205eeae35b4a13072221f42c1ee10aff23f3600469112656

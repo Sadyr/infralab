@@ -1,0 +1,8 @@
+---
+prometheus_scrape_interval: 30s
+# Whichever limit is reached first removes the oldest data.
+prometheus_retention_time: 90d
+prometheus_retention_size: 15GB
+# Accept metrics that are pushed, for example by Grafana Alloy. There is no login: let the firewall
+# admit only the senders to port 9090.
+prometheus_remote_write_receiver: false

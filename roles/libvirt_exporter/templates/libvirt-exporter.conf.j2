@@ -1,0 +1,8 @@
+# Managed by sadyr0012.infralab.libvirt_exporter. The packaged unit runs as root on every address; the
+# read-only libvirt socket is open to any local user.
+[Service]
+ExecStart=
+ExecStart=/usr/bin/prometheus-libvirt-exporter --web.listen-address=127.0.0.1:9177
+DynamicUser=yes
+ProtectHome=yes
+NoNewPrivileges=yes

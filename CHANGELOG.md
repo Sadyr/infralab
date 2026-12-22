@@ -7,9 +7,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- Role `monitoring`: Prometheus, Loki and Grafana in a VM; Grafana Alloy, prometheus-libvirt-exporter and a
-  RAID and self-service state collector on the hypervisor; alerts to Telegram, heartbeats to
-  Healthchecks.io. See `roles/monitoring/README.md`.
+- Roles `prometheus`, `loki`, `grafana`, `alloy` and `libvirt_exporter`: one component of a monitoring each. Grafana,
+  Loki, Alloy and the exporter have exact versions that a system update never moves. What is collected, shown and
+  reported belongs to the caller.
 - Role `vms`: `vms_ssh_pwauth` (default `true`); a `vms_users` entry without `password_in_hash` gets a
   locked password, and `sudo` rules with a space after `NOPASSWD:` no longer break the user data.
 - Role `init`: with `init_hardening_disable_user_namespaces` the units in `init_hardening_userns_units`

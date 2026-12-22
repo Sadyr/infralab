@@ -1,8 +1,0 @@
-# Managed by sadyr0012.infralab.monitoring.
-[Unit]
-Description=Collect RAID and self-service state for the monitoring
-
-[Service]
-Type=oneshot
-ExecStart=/usr/local/libexec/infralab-monitoring-collect --output /var/lib/infralab-monitoring/infralab.prom --admin /usr/local/sbin/lab-selfservice-admin --backups /var/backups/infralab-selfservice{{ ' --perccli ' ~ monitoring_perccli_path if monitoring_perccli_path else '' }}
-TimeoutStartSec=180

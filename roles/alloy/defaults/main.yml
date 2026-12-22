@@ -1,0 +1,4 @@
+---
+# Exact package version from rpm.grafana.com (version-release). The repository stays disabled, so only
+# this role moves it.
+alloy_version: 1.22.1-1

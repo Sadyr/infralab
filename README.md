@@ -4,13 +4,13 @@ This is the repository of the Ansible collection `sadyr0012.infralab`. It contai
 ## Maintained roles
 
 - `lab_selfservice`: installs and configures the self-service release (installer contract 2), with backup timers and a pre-update registry backup.
-- `monitoring`: Prometheus, Loki and Grafana in a VM that watch one hypervisor; alerts to Telegram.
+- `prometheus`, `loki`, `grafana`, `alloy`, `libvirt_exporter`: one component of a monitoring each, usable alone. They install and run it; scrape jobs, dashboards and alerts live in the control repository.
 - `vms`: administrative creation and deletion of libvirt VMs; refuses the self-service name space.
 - `virt_node`: prepares a virtualization node (packages, libvirt daemon mode, guest shutdown, journal, optional pool and images).
 - `virt_network`: NetworkManager bridges for VMs, forwarding between firewalld zones.
 - `firewalld`: manages firewalld objects; the cleanup of unmanaged objects runs inside self-service maintenance.
 - `init`: base host setup and users.
 
-`ansible-lint` covers `lab_selfservice`, `monitoring`, `vms`, `virt_node` and, of `firewalld`, `tasks/unmanaged_objects.yml` and
+`ansible-lint` covers `lab_selfservice`, the monitoring components, `vms`, `virt_node` and, of `firewalld`, `tasks/unmanaged_objects.yml` and
 `tasks/services_absent.yml` (`.ansible-lint`). The other roles, `init` and `virt_network` included, predate that
 configuration and are not linted. The changes of each release are in `CHANGELOG.md`.
