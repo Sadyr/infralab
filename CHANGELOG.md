@@ -90,6 +90,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Role `init`: the first run on a host without a tmpfs on `/tmp` failed on ansible-core 2.19 and newer
+  ("Module result deserialization failed"): the module's own files disappeared under the new mount.
+  That task now unpacks in `/root`.
 - Role `virt_node`: in modular mode `virtnwfilterd` no longer exits when idle and gets
   `IPAddressDeny=any`. Every start rebuilt the rules of all guests and asked DNS for their addresses,
   and libvirt calls waited up to two minutes for it.

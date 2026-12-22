@@ -305,12 +305,18 @@
   check_mode: false
   when: init_hardening_mount_tmp | bool
 
+# The module unpacks itself into TMPDIR (default /tmp). ansible-core 2.19 and newer import parts of it
+# again while reporting the result, after this task has mounted the new tmpfs over /tmp, so the first
+# run on a host without the tmpfs failed with "Module result deserialization failed". /root is not
+# remounted by this role.
 - name: Enable and start the /tmp tmpfs
   ansible.builtin.systemd_service:
     name: tmp.mount
     daemon_reload: true
     enabled: true
     state: started
+  environment:
+    TMPDIR: /root
   when: init_hardening_mount_tmp | bool
 
 # A tmpfs mounted before the unit changed keeps its old options until it is remounted.
