@@ -19,6 +19,14 @@ Requirements
 - On the hypervisor: libvirt and the self-service of role `lab_selfservice`, whose state and
   backups the collector reads.
 
+Dashboards
+----------
+
+`files/dashboards/node-exporter-full.json` is 1860 of grafana.com and `libvirt.json` is revision 5 of
+19639, the last one in the old schema. Its panel "Domain Status" reads `libvirt_domain_info_state`:
+the exporter has no `libvirt_domain_state_code`. Repeat that edit when the file is replaced.
+`hypervisor.json` is our own.
+
 Role Variables
 --------------
 

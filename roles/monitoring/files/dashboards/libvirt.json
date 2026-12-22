@@ -219,7 +219,53 @@
    },
    "fieldConfig": {
     "defaults": {
-     "mappings": [],
+     "mappings": [
+      {
+       "options": {
+        "0": {
+         "color": "orange",
+         "index": 0,
+         "text": "no state"
+        },
+        "1": {
+         "color": "green",
+         "index": 1,
+         "text": "running"
+        },
+        "2": {
+         "color": "orange",
+         "index": 2,
+         "text": "blocked"
+        },
+        "3": {
+         "color": "red",
+         "index": 3,
+         "text": "paused"
+        },
+        "4": {
+         "color": "orange",
+         "index": 4,
+         "text": "shutting down"
+        },
+        "5": {
+         "color": "text",
+         "index": 5,
+         "text": "shut off"
+        },
+        "6": {
+         "color": "red",
+         "index": 6,
+         "text": "crashed"
+        },
+        "7": {
+         "color": "orange",
+         "index": 7,
+         "text": "suspended"
+        }
+       },
+       "type": "value"
+      }
+     ],
      "thresholds": {
       "mode": "absolute",
       "steps": [
@@ -271,7 +317,7 @@
      "disableTextWrap": false,
      "editorMode": "builder",
      "exemplar": false,
-     "expr": "libvirt_domain_state_code{instance=\"$node\"}",
+     "expr": "libvirt_domain_info_state{instance=\"$node\"}",
      "format": "time_series",
      "fullMetaSearch": false,
      "includeNullMetadata": true,
@@ -283,12 +329,6 @@
     }
    ],
    "title": "Domain Status",
-   "transformations": [
-    {
-     "id": "filterFieldsByName",
-     "options": {}
-    }
-   ],
    "type": "stat"
   },
   {
