@@ -29,7 +29,8 @@ Two files come from grafana.com. Repeat these edits when a file is replaced:
 - `libvirt.json`, revision 5 of 19639, the last one in the old schema: no variable "Job Name" (it
   listed the jobs of the node exporter only), one line per VM instead of a sum over all of them, a
   list "VM" to choose from, "Domain Status" reads `libvirt_domain_info_state` (the exporter has no
-  `libvirt_domain_state_code`), memory is the host memory a VM holds (`rss`), because the original divided the given memory by itself.
+  `libvirt_domain_state_code`), memory is the host memory a VM holds
+  (`rss`), because the original divided the given memory by itself.
 
 `hypervisor.json` is our own.
 
@@ -56,8 +57,8 @@ Behaviour
 
 - Grafana, Loki and Alloy have exact versions. Their repository is written with `enabled=0` and used
   only by this role, so a system update never moves them.
-- The libvirt exporter comes from its GitHub release and is pinned by SHA256. A drop-in moves it to
-  127.0.0.1:9177 and takes root away.
+- The libvirt exporter comes from its GitHub release and is pinned by SHA256. A drop-in makes it
+  listen on 127.0.0.1:9177 and run without root.
 - `infralab-monitoring-collect` runs every five minutes as root and writes the state of the RAID
   controller and of the self-service for the textfile collector. When a source fails, the old file
   stays, the unit fails and the alert `NodeSystemdServiceFailed` reports it.
