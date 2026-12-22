@@ -1,0 +1,78 @@
+---
+- name: Configure the Falco package repository, disabled
+  ansible.builtin.yum_repository:
+    name: falco
+    description: Falco packages, installed only by Ansible
+    baseurl: https://download.falco.org/packages/rpm
+    gpgkey: https://falco.org/repo/falcosecurity-packages.asc
+    gpgcheck: true
+    enabled: false
+    sslverify: true
+    owner: root
+    group: root
+    mode: '0644'
+
+# The variables are read by the scriptlets of the package: no questions, eBPF instead of a kernel
+# module, no rules that update themselves.
+- name: Install Falco
+  ansible.builtin.dnf:
+    name: "falco-{{ falco_version }}"
+    enablerepo: falco
+    state: present
+    allow_downgrade: true
+  environment:
+    FALCO_FRONTEND: noninteractive
+    FALCO_DRIVER_CHOICE: modern_ebpf
+    FALCOCTL_ENABLED: 'no'
+  notify: Restart Falco
+
+- name: Keep the rules at the version of the package
+  ansible.builtin.systemd_service:
+    name: falcoctl-artifact-follow.service
+    state: stopped
+    masked: true
+
+# It names the rules that are off.
+- name: Configure Falco
+  ansible.builtin.template:
+    src: falco.yaml.j2
+    dest: /etc/falco/falco.yaml
+    owner: root
+    group: root
+    mode: '0600'
+    validate: /usr/bin/falco --dry-run -c %s
+  notify: Restart Falco
+
+- name: Create the drop-in directory of Falco
+  ansible.builtin.file:
+    path: /etc/systemd/system/falco-modern-bpf.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+# The package waits 15 seconds before a restart: too long for a sensor that somebody kills, and too long
+# for systemd to give up on one that cannot start.
+- name: Limit what Falco may use and restart it at once
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/falco-modern-bpf.service.d/50-service.conf
+    content: |
+      # Managed by sadyr0012.infralab.falco.
+      [Service]
+      MemoryMax={{ falco_memory_max }}
+      CPUQuota={{ falco_cpu_quota }}
+      RestartSec=2s
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart Falco
+
+- name: Apply the configuration
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable Falco
+  ansible.builtin.systemd_service:
+    name: falco-modern-bpf.service
+    state: started
+    enabled: true
+    daemon_reload: true

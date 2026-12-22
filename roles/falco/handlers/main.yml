@@ -1,0 +1,3 @@
+---
+- name: Restart Falco
+  ansible.builtin.systemd_service: {name: falco-modern-bpf.service, state: restarted, daemon_reload: true}
