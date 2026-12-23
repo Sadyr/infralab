@@ -21,6 +21,7 @@
   ansible.builtin.dnf:
     name: "/var/cache/prometheus-libvirt-exporter/{{ libvirt_exporter_url | basename }}"
     state: present
+    allow_downgrade: true
     disable_gpg_check: true
   notify: Restart the libvirt exporter
 

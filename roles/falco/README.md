@@ -31,7 +31,8 @@ Behaviour
   Read them with `journalctl -u falco-modern-bpf -o cat | grep '^{' | jq`.
 - When the host makes more system calls than Falco can read, it skips some and writes
   `Falco internal: syscall event drop`, at most once in 30 seconds. An ordinary user can cause that on purpose
-  unless `CPUQuota` limits the user: eight processes on four cores were enough.
+  unless `CPUQuota` limits the user.
+- A Falco that ends is started again after two seconds. After five starts in a minute the service stays failed.
 - No port is opened.
 - Falco reports, it does not prevent, and root can stop it: watch the state of the service from outside.
 

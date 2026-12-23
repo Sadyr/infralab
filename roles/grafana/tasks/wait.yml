@@ -8,3 +8,4 @@
   until: grafana_health.status == 200
   retries: 30
   delay: 4
+  check_mode: false

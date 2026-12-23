@@ -6,7 +6,7 @@ Grafana with HTTPS on port 3000 and its administrators.
 Requirements
 ------------
 
-- Enterprise Linux 9, `community.general`.
+- Enterprise Linux 9.
 
 Role Variables
 --------------

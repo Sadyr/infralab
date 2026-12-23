@@ -6,7 +6,7 @@ Grafana Loki as a single process with its data in `/var/lib/loki`.
 Requirements
 ------------
 
-- Enterprise Linux 9, `community.general`.
+- Enterprise Linux 9.
 - A firewall: Loki listens on port 3100 of every address and has no login.
 
 Role Variables

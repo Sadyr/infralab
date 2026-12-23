@@ -51,13 +51,16 @@
     group: root
     mode: '0755'
 
-# The package waits 15 seconds before a restart: too long for a sensor that somebody kills, and too long
-# for systemd to give up on one that cannot start.
+# The package waits 15 seconds before a restart: too long for a sensor that somebody kills. One that cannot
+# start at all fails after five attempts; with the default interval of systemd it would restart for ever.
 - name: Limit what Falco may use and restart it at once
   ansible.builtin.copy:
     dest: /etc/systemd/system/falco-modern-bpf.service.d/50-service.conf
     content: |
       # Managed by sadyr0012.infralab.falco.
+      [Unit]
+      StartLimitIntervalSec=60
+
       [Service]
       MemoryMax={{ falco_memory_max }}
       CPUQuota={{ falco_cpu_quota }}

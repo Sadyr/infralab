@@ -6,7 +6,7 @@ Grafana Alloy, the agent that sends metrics and logs.
 Requirements
 ------------
 
-- Enterprise Linux 9, `community.general`.
+- Enterprise Linux 9.
 
 Role Variables
 --------------
