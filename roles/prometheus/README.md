@@ -23,6 +23,8 @@ Behaviour
 
 - Prometheus reads only itself. Another role adds jobs as `/etc/prometheus/scrape.d/<name>.yml` with the key
   `scrape_configs` and restarts `prometheus`.
+- With `prometheus_remote_write_receiver` it also takes samples up to 8 hours old. Grafana Alloy keeps them that
+  long while Prometheus is away and delivers them afterwards.
 - EPEL carries one version, so a system update may move Prometheus.
 
 License

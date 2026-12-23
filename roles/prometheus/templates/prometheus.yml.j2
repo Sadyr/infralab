@@ -8,3 +8,10 @@ scrape_configs:
   - job_name: prometheus
     static_configs:
       - targets: ['127.0.0.1:9090']
+{% if prometheus_remote_write_receiver %}
+
+# Grafana Alloy keeps for 8 hours what it could not deliver. Without this Prometheus refuses samples older than an hour.
+storage:
+  tsdb:
+    out_of_order_time_window: 8h
+{% endif %}
