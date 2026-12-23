@@ -98,6 +98,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Role `init`: the first run on a host without a tmpfs on `/tmp` failed on ansible-core 2.19 and newer
   ("Module result deserialization failed"): the module's own files disappeared under the new mount.
   That task now unpacks in `/root`.
+- Role `vms`: the disk of a new VM has mode 0600 from the moment it exists. `qemu-img` left it readable, and
+  accounts of the hypervisor may search the directory of the disks.
+- Role `vms`: `state: absent` with `disk.path` also removes the cloud-init files of the VM. They hold password
+  hashes.
 - Role `vms`: a new VM survives its first reboot. virt-install starts the first boot so that a reboot from inside
   switched the VM off until somebody started it.
 - Role `virt_node`: `/var/log/journal` belongs to the group `systemd-journal` from the start. journald created
@@ -149,6 +153,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Upgrade notes
 
+- Role `vms` leaves existing disks alone. Close those it made before with `chmod 0600`; the VMs may run. The
+  base image stays readable, QEMU opens it under its own account.
 - `lab_selfservice` requires a self-service release of 0.5 or later: the role installs the
   backup and drift-audit timer units, which only a 0.5 release ships. To deploy a 0.4 release
   (policy schema 2), set `lab_selfservice_backup_timer: false` and

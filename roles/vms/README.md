@@ -109,10 +109,12 @@ Behaviour
 
 - `state: present` creates a VM only when no domain of that name exists; an existing domain
   is left unchanged. The disk is a qcow2 overlay on `vms_image`; cloud-init files are
-  written next to it in `disk.path`.
+  written next to it in `disk.path`. All of them have mode 0600: accounts of the hypervisor may
+  search the directory of the disks.
 - `state: absent` stops a running domain and then runs
   `virsh undefine --remove-all-storage`: **deletion removes all storage volumes of the
-  domain**. Domains in any power state other than `running` or `shut off` are refused.
+  domain**. Domains in any power state other than `running` or `shut off` are refused. With
+  `disk.path` in the item its three cloud-init files are removed too.
 
 Dependencies
 ------------

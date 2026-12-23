@@ -40,6 +40,18 @@
   loop_control:
     label: '{{ item.item.name }}'
 
+# The user data holds password hashes.
+- name: Remove the cloud-init files of deleted administrative domains
+  ansible.builtin.file:
+    path: '{{ item.0.disk.path }}/{{ item.0.name }}-{{ item.1 }}'
+    state: absent
+  when:
+    - item.0.state | default('') == 'absent'
+    - item.0.disk is defined
+  loop: "{{ vms | product(['user-data', 'meta-data', 'network-config']) | list }}"
+  loop_control:
+    label: '{{ item.0.name }}-{{ item.1 }}'
+
 - name: Create missing administrative domains
   ansible.builtin.include_tasks: administrative_present.yml
   when:
