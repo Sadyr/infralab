@@ -258,7 +258,7 @@
     src: fapolicyd-client.trust.j2
     dest: /etc/fapolicyd/trust.d/infralab-selfservice
     owner: root
-    group: root
+    group: fapolicyd
     mode: '0644'
   register: _lab_fapolicyd_trust
 
