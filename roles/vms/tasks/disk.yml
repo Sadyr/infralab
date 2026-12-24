@@ -1,7 +1,10 @@
 ---
+# qemu-img would leave the disk readable by every account of the host. A chmod afterwards is too late for
+# somebody who has the file open by then; libvirt keeps the mode.
 - name: Create virtual disk
   ansible.builtin.command:
-    argv: [/usr/bin/qemu-img, create, -b, "{{ vms_image }}", -f, qcow2, -F, qcow2, "{{ item.disk.path }}/{{ item.name }}.qcow2", "{{ item.disk.size }}G"]
+    argv: [/usr/bin/bash, -c, 'umask 077 && exec "$@"', bash, /usr/bin/qemu-img, create, -b, "{{ vms_image }}", -f, qcow2, -F, qcow2,
+           "{{ item.disk.path }}/{{ item.name }}.qcow2", "{{ item.disk.size }}G"]
     creates: "{{ item['disk']['path'] }}/{{ item['name'] }}.qcow2"
   when:
     - item['name'] not in __vms_on_node

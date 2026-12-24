@@ -1,0 +1,12 @@
+---
+# Exact package version from rpm.grafana.com (version-release). The repository stays disabled, so only
+# this role moves it.
+grafana_version: 13.3.3-1
+
+# IP address in the URL and in the certificate, and further addresses for the certificate only.
+grafana_address: ''
+grafana_certificate_addresses: []
+
+# {name, login, password} of every administrator. Used only to create the logins: the first by
+# Grafana itself, the others through its API.
+grafana_admins: []

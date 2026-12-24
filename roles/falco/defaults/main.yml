@@ -1,0 +1,12 @@
+---
+# Exact package version from download.falco.org (version-release). The repository stays disabled, so
+# only this role moves it.
+falco_version: 0.45.2-1
+
+# Which rules are on, in the form of Falco's own key "rules"; a later entry wins. Empty: as the package has it.
+falco_rule_selection: []
+
+# Limits of the service: a sensor must not take the host from its work. The memory includes the buffers
+# in the kernel, 8 MiB for every two CPUs.
+falco_memory_max: 1G
+falco_cpu_quota: 100%

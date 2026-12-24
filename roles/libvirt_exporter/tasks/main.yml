@@ -1,0 +1,53 @@
+---
+- name: Create the download directory
+  ansible.builtin.file:
+    path: /var/cache/prometheus-libvirt-exporter
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+# The checksum pins the file: the release is not signed.
+- name: Download the libvirt exporter
+  ansible.builtin.get_url:
+    url: "{{ libvirt_exporter_url }}"
+    dest: "/var/cache/prometheus-libvirt-exporter/{{ libvirt_exporter_url | basename }}"
+    checksum: "sha256:{{ libvirt_exporter_sha256 }}"
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Install the libvirt exporter
+  ansible.builtin.dnf:
+    name: "/var/cache/prometheus-libvirt-exporter/{{ libvirt_exporter_url | basename }}"
+    state: present
+    allow_downgrade: true
+    disable_gpg_check: true
+  notify: Restart the libvirt exporter
+
+- name: Create the drop-in directory of the libvirt exporter
+  ansible.builtin.file:
+    path: /etc/systemd/system/prometheus-libvirt-exporter.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Keep the libvirt exporter on loopback and without root
+  ansible.builtin.template:
+    src: libvirt-exporter.conf.j2
+    dest: /etc/systemd/system/prometheus-libvirt-exporter.service.d/50-infralab.conf
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart the libvirt exporter
+
+- name: Apply the configuration
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable the libvirt exporter
+  ansible.builtin.systemd_service:
+    name: prometheus-libvirt-exporter
+    state: started
+    enabled: true
+    daemon_reload: true

@@ -7,6 +7,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Roles `prometheus`, `loki`, `grafana`, `alloy`, `falco` and `libvirt_exporter`: one component of a monitoring
+  each. Grafana, Loki, Alloy, Falco and the exporter have exact versions that a system update never moves. What is
+  collected, shown and reported belongs to the caller.
+- Role `vms`: `vms_ssh_pwauth` (default `true`); a `vms_users` entry without `password_in_hash` gets a
+  locked password, and `sudo` rules with a space after `NOPASSWD:` no longer break the user data.
 - Role `init`: with `init_hardening_disable_user_namespaces` the units in `init_hardening_userns_units`
   (`irqbalance`, `rdisc`, `chrony-wait`) get a `PrivateUsers=no` drop-in before the sysctl and are started again.
   With the switch or `init_hardening` off the drop-ins are removed.
@@ -93,9 +98,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Role `init`: the first run on a host without a tmpfs on `/tmp` failed on ansible-core 2.19 and newer
   ("Module result deserialization failed"): the module's own files disappeared under the new mount.
   That task now unpacks in `/root`.
+- Role `vms`: the disk of a new VM has mode 0600 from the moment it exists. `qemu-img` left it readable, and
+  accounts of the hypervisor may search the directory of the disks.
+- Role `vms`: `state: absent` with `disk.path` also removes the cloud-init files of the VM. They hold password
+  hashes.
+- Role `vms`: a new VM survives its first reboot. virt-install starts the first boot so that a reboot from inside
+  switched the VM off until somebody started it.
+- Role `virt_node`: `/var/log/journal` belongs to the group `systemd-journal` from the start. journald created
+  it with the group `root`, so members of that group could not read the journals of users.
 - Role `virt_node`: in modular mode `virtnwfilterd` no longer exits when idle and gets
   `IPAddressDeny=any`. Every start rebuilt the rules of all guests and asked DNS for their addresses,
   and libvirt calls waited up to two minutes for it.
+- Role `lab_selfservice`: the fapolicyd trust file belongs to the group `fapolicyd`. The package gives its directory
+  this group at every boot, so with `root` the first run after a boot changed the file again.
 - Role `lab_selfservice`: `/dev/kvm` stays 0660 when a package installation runs
   `systemd-tmpfiles --create`; systemd's own 0666 line won until the next boot.
 - Role `virt_node`: a pool `device` given as a symlink (`/dev/mapper/...`, `/dev/disk/by-id/...`)
@@ -140,6 +155,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Upgrade notes
 
+- Role `vms` leaves existing disks alone. Close those it made before with `chmod 0600`; the VMs may run. The
+  base image stays readable, QEMU opens it under its own account.
 - `lab_selfservice` requires a self-service release of 0.5 or later: the role installs the
   backup and drift-audit timer units, which only a 0.5 release ships. To deploy a 0.4 release
   (policy schema 2), set `lab_selfservice_backup_timer: false` and

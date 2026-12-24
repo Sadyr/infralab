@@ -1,0 +1,2 @@
+# Managed by sadyr0012.infralab.prometheus.
+ARGS='{{ '--web.enable-remote-write-receiver ' if prometheus_remote_write_receiver else '' }}--storage.tsdb.retention.time={{ prometheus_retention_time }} --storage.tsdb.retention.size={{ prometheus_retention_size }}'

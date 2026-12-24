@@ -20,6 +20,7 @@ Defaults (`defaults/main.yml`):
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `vms_libvirt_uri` | `qemu:///system` | libvirt connection used for every `virsh` and `virt-install` call |
+| `vms_ssh_pwauth` | `true` | SSH login with a password inside the created guests; `false` leaves keys only |
 
 Not inputs (`vars/main.yml`): `vms_reserved_name_pattern` (`^ss-[0-9]+-`, VM names reserved for
 self-service) and `vms_reserved_disk_path` (`/var/lib/libvirt/images/selfservice`, the disk
@@ -34,7 +35,8 @@ Required from the inventory or the play:
   create also needs `memory` (MiB), `vcpu`, `os-variant`, `networks` (each with `bridge`,
   `ip`, `interface` and optional `gateway`) and `disk` (`size` in GiB, `path` directory).
 - `vms_image`: backing qcow2 image for new disks.
-- `vms_users`: cloud-init users (`name`, optional `sudo`, `password_in_hash`, `authorized_keys`).
+- `vms_users`: cloud-init users (`name`, optional `sudo`, `password_in_hash`, `authorized_keys`). A
+  user without `password_in_hash` gets a locked password.
 - `vms_ns_servers`, `vms_domain`: resolvers and search domain written to the network config.
 
 Example:
@@ -107,10 +109,12 @@ Behaviour
 
 - `state: present` creates a VM only when no domain of that name exists; an existing domain
   is left unchanged. The disk is a qcow2 overlay on `vms_image`; cloud-init files are
-  written next to it in `disk.path`.
+  written next to it in `disk.path`. All of them have mode 0600: accounts of the hypervisor may
+  search the directory of the disks.
 - `state: absent` stops a running domain and then runs
   `virsh undefine --remove-all-storage`: **deletion removes all storage volumes of the
-  domain**. Domains in any power state other than `running` or `shut off` are refused.
+  domain**. Domains in any power state other than `running` or `shut off` are refused. With
+  `disk.path` in the item its three cloud-init files are removed too.
 
 Dependencies
 ------------

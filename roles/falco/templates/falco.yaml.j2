@@ -1,0 +1,46 @@
+# Managed by sadyr0012.infralab.falco. A key that is not here has the default of Falco.
+engine:
+  kind: modern_ebpf
+  modern_ebpf:
+    # These programs do not load on the kernel of Enterprise Linux 9; without them Falco reads /proc.
+    disable_iterators: true
+
+rules_files:
+  - /etc/falco/falco_rules.yaml
+  - /etc/falco/rules.d
+watch_config_files: false
+# One event may matter in two ways.
+rule_matching: all
+rules: {{ falco_rule_selection | to_json }}
+
+# The rules of the package name container fields, so the plugin has to be there; no engine is asked.
+load_plugins: [container]
+plugins:
+  - name: container
+    library_path: libcontainer.so
+    init_config:
+      engines:
+{% for engine in ['bpm', 'containerd', 'cri', 'docker', 'libvirt_lxc', 'lxc', 'podman'] %}
+        {{ engine }}: {enabled: false}
+{% endfor %}
+
+# One JSON object per event in the journal, with the same fields whatever the rule prints.
+json_output: true
+json_include_output_property: false
+json_include_tags_property: false
+append_output:
+  - extra_fields:
+      - user.loginname
+      - user.loginuid
+      - user.name
+      - proc.pname
+      - proc.exepath
+      - proc.cmdline
+      - proc.tty
+# In a flood of system calls Falco skips some. It is silent about that unless told otherwise, and the message
+# has the priority debug.
+priority: debug
+syscall_event_drops: {threshold: .01, actions: [alert], rate: .03333, max_burst: 1}
+syslog_output: {enabled: true}
+stdout_output: {enabled: false}
+webserver: {enabled: false}

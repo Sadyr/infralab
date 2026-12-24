@@ -1,0 +1,143 @@
+---
+- name: Check the variables
+  ansible.builtin.import_tasks: check.yml
+
+- name: Configure the package repository
+  ansible.builtin.import_tasks: repository.yml
+
+- name: Install Grafana
+  ansible.builtin.dnf:
+    name:
+      - "grafana-{{ grafana_version }}"
+      - openssl
+    enablerepo: grafana
+    state: present
+    allow_downgrade: true
+  notify: Restart Grafana
+
+- name: Create the certificate directory
+  ansible.builtin.file:
+    path: /etc/grafana/tls
+    state: directory
+    owner: root
+    group: grafana
+    mode: '0750'
+
+# Created once: browsers that trust the certificate keep trusting it.
+- name: Create the self-signed certificate
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/openssl
+      - req
+      - -x509
+      - -newkey
+      - rsa:3072
+      - -noenc
+      - -days
+      - '3650'
+      - -subj
+      - "/CN={{ grafana_address }}"
+      - -addext
+      - "subjectAltName=IP:{{ ([grafana_address] + grafana_certificate_addresses + ['127.0.0.1']) | join(',IP:') }},DNS:localhost"
+      - -keyout
+      - /etc/grafana/tls/grafana.key
+      - -out
+      - /etc/grafana/tls/grafana.crt
+    creates: /etc/grafana/tls/grafana.crt
+  notify: Restart Grafana
+
+- name: Let only Grafana read the key
+  ansible.builtin.file:
+    path: "/etc/grafana/tls/{{ item }}"
+    owner: root
+    group: grafana
+    mode: '0640'
+  loop: [grafana.key, grafana.crt]
+
+- name: Configure Grafana
+  ansible.builtin.template:
+    src: grafana.ini.j2
+    dest: /etc/grafana/grafana.ini
+    owner: root
+    group: grafana
+    mode: '0640'
+  notify: Restart Grafana
+
+- name: Write the password of the first administrator
+  ansible.builtin.template:
+    src: password.env.j2
+    dest: /etc/grafana/password.env
+    owner: root
+    group: root
+    mode: '0600'
+  no_log: true
+  notify: Restart Grafana
+
+- name: Create the drop-in directory of Grafana
+  ansible.builtin.file:
+    path: /etc/systemd/system/grafana-server.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Give Grafana the password
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/grafana-server.service.d/50-password.conf
+    content: |
+      # Managed by sadyr0012.infralab.grafana.
+      [Service]
+      EnvironmentFile=/etc/grafana/password.env
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart Grafana
+
+- name: Apply the configuration
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable Grafana
+  ansible.builtin.systemd_service:
+    name: grafana-server
+    state: started
+    enabled: true
+    daemon_reload: true
+
+- name: Wait for Grafana
+  ansible.builtin.import_tasks: wait.yml
+
+# Grafana creates the first login from its environment at the first start; the others need the API.
+- name: Look for the other administrators
+  ansible.builtin.uri:
+    url: "https://127.0.0.1:3000/api/users/lookup?loginOrEmail={{ item.login | urlencode }}"
+    ca_path: /etc/grafana/tls/grafana.crt
+    url_username: "{{ grafana_admins[0].login }}"
+    url_password: "{{ grafana_admins[0].password }}"
+    force_basic_auth: true
+    status_code: [200, 401, 404]
+  loop: "{{ grafana_admins[1:] }}"
+  register: grafana_lookup
+  check_mode: false
+  no_log: true
+
+- name: Refuse a password that Grafana no longer accepts
+  ansible.builtin.assert:
+    that: 401 not in grafana_lookup.results | map(attribute='status')
+    fail_msg: >-
+      Grafana refused the first login of grafana_admins: its password was changed in Grafana. Put the
+      current one into the variable.
+    quiet: true
+
+- name: Create the other administrators
+  ansible.builtin.uri:
+    url: https://127.0.0.1:3000/api/admin/users
+    method: POST
+    ca_path: /etc/grafana/tls/grafana.crt
+    url_username: "{{ grafana_admins[0].login }}"
+    url_password: "{{ grafana_admins[0].password }}"
+    force_basic_auth: true
+    body_format: json
+    body: "{{ item.item }}"
+  loop: "{{ grafana_lookup.results | selectattr('status', 'equalto', 404) }}"
+  changed_when: true
+  no_log: true

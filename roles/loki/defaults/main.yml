@@ -1,0 +1,9 @@
+---
+# Exact package version from rpm.grafana.com (version-release). The repository stays disabled, so only
+# this role moves it.
+loki_version: 3.6.23-1
+loki_retention: 720h
+
+# Loki refuses a query with more series than this. An alert that makes a series of every event must
+# survive a flood of them.
+loki_max_query_series: 20000

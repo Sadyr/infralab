@@ -1,0 +1,16 @@
+---
+# Only names reach the output: the values are secrets.
+- name: Check the address and the administrators
+  vars:
+    grafana_problems: >-
+      {{ (['grafana_address'] if grafana_address == '' else [])
+         + (['grafana_admins (at least one, different logins)'] if grafana_admins | length == 0
+            or grafana_admins | map(attribute='login') | unique | length != grafana_admins | length else [])
+         + (['grafana_admins (password)'] if grafana_admins | map(attribute='password')
+            | reject('match', '^[A-Za-z0-9._~!@%^*+=:,-]{12,128}$') | list | length > 0 else []) }}
+  ansible.builtin.assert:
+    that: grafana_problems | length == 0
+    fail_msg: >-
+      Missing or malformed: {{ grafana_problems | join(', ') }}. A password needs 12-128 characters of
+      A-Z a-z 0-9 . _ ~ ! @ % ^ * + = : , - (it passes through a systemd environment file).
+    quiet: true

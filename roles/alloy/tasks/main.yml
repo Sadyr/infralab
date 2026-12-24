@@ -1,0 +1,20 @@
+---
+- name: Configure the package repository
+  ansible.builtin.include_role:
+    name: sadyr0012.infralab.grafana
+    tasks_from: repository.yml
+
+- name: Install Alloy
+  ansible.builtin.dnf:
+    name: "alloy-{{ alloy_version }}"
+    enablerepo: grafana
+    state: present
+    allow_downgrade: true
+  notify: Restart Alloy
+
+- name: Enable Alloy
+  ansible.builtin.systemd_service:
+    name: alloy
+    state: started
+    enabled: true
+    daemon_reload: true

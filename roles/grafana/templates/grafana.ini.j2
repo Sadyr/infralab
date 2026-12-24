@@ -1,0 +1,30 @@
+# Managed by sadyr0012.infralab.grafana. The password comes from the environment.
+[server]
+protocol = https
+http_port = 3000
+root_url = https://{{ grafana_address }}:3000/
+cert_file = /etc/grafana/tls/grafana.crt
+cert_key = /etc/grafana/tls/grafana.key
+
+[security]
+admin_user = {{ grafana_admins[0].login }}
+cookie_secure = true
+
+[users]
+allow_sign_up = false
+auto_assign_org_role = Admin
+
+[auth.anonymous]
+enabled = false
+
+[analytics]
+reporting_enabled = false
+check_for_updates = false
+check_for_plugin_updates = false
+
+[news]
+news_feed_enabled = false
+
+# Nothing here collects traces or profiles.
+[plugins]
+disable_plugins = grafana-exploretraces-app,grafana-pyroscope-app
