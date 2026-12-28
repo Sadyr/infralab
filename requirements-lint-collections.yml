@@ -1,12 +1,23 @@
 ---
-# Collections the role lint resolves (ansible-lint --offline never downloads them). The versions
-# are those of control/requirements.yml; install with
-#   ansible-galaxy collection install -r requirements-lint-collections.yml -p build/collections
+# Collections the role lint resolves (ansible-lint --offline never downloads them). They come from the
+# authors' Git repositories at the commits that control/requirements.yml pins, not from Ansible Galaxy,
+# which was compromised in December 2026. --no-deps keeps ansible-galaxy away from Galaxy; install with
+#   ansible-galaxy collection install -r requirements-lint-collections.yml -p build/collections --no-deps
 # This file has the same content in the infralab and infralab-selfservice repositories.
 collections:
-  - name: community.general
-    version: "13.4.0"
-  - name: ansible.posix
-    version: "2.2.2"
-  - name: community.libvirt
-    version: "2.3.0"
+  # 13.4.0
+  - name: https://github.com/ansible-collections/community.general.git
+    type: git
+    version: 049524674b13ad9782849c427266935c8ec61954
+  # 1.1.5, a dependency of community.general
+  - name: https://github.com/ansible-collections/community.library_inventory_filtering.git
+    type: git
+    version: 5f70dd8678885157cb186e8b64382a30cab3e12f
+  # 2.2.2
+  - name: https://github.com/ansible-collections/ansible.posix.git
+    type: git
+    version: e98d9a0756458be1ac710988498000973889075c
+  # 2.3.0
+  - name: https://github.com/ansible-collections/community.libvirt.git
+    type: git
+    version: 29155838ef0434af64b3499be00f1ab2304399d3
