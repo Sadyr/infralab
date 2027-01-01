@@ -3,12 +3,15 @@
   ansible.builtin.dnf:
     name: kernel
     state: latest
+    disablerepo: "*"
+    enablerepo: baseos
   when: init_kernel_update | bool == True
 
 - name: Update system
   ansible.builtin.dnf:
     name: "*"
     state: latest
+    disablerepo: security
   when: init_packages_update | bool == True
 
 
